@@ -178,7 +178,9 @@ export interface ExamAttempt {
   student_id: string;
   class_id: string | null;
   exam_id: string;
-  score: number;
+  score: number | null;
+  grading_pending?: boolean;
+  has_ai_grading?: boolean;
   total_score: number;
   passing_score: number | null;
   correct_count: number;

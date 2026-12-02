@@ -15,7 +15,7 @@
       <div class="flex items-center gap-3">
         <button
           type="button"
-          (click)="saveExam()"
+          (click)="gradingPanel.scrollIntoView(); gradingPanel.focus()"
           [disabled]="isSaving()"
           class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-brand-pink hover:bg-brand-pink/90 text-white font-bold text-sm shadow-lg shadow-brand-pink/25 hover:scale-105 active:scale-95 transition-all disabled:opacity-50 disabled:scale-100 cursor-pointer"
         >
@@ -24,7 +24,7 @@
             <span>Đang lưu...</span>
           } @else {
             <app-icon name="check" size="sm" />
-            <span>Lưu đề thi</span>
+            <span>Kiểm tra và lưu</span>
           }
         </button>
       </div>
@@ -447,11 +447,30 @@
       }
     </section>
 
-    <!-- Bottom Save Button -->
-    <div class="pt-6 pb-12 flex justify-end">
+    @let grading = gradingCheck();
+    <section #gradingPanel tabindex="-1" aria-labelledby="exam-grading-heading"
+      class="scroll-mt-24 space-y-3 rounded-xl border border-brand-navy/15 bg-white p-5 text-brand-navy dark:border-white/15 dark:bg-brand-dark dark:text-white">
+      <h2 id="exam-grading-heading" class="text-lg font-bold">Kiểm tra cách chấm</h2>
+      <p class="text-sm">{{ grading.objective }} câu chấm theo đáp án · {{ grading.ai }} câu AI chấm</p>
+      @if (grading.missing.length) {
+        <p class="break-words text-sm font-semibold text-rose-700 dark:text-rose-300">
+          Cần kiểm tra cách chấm của câu {{ grading.missing.join(', ') }}.
+        </p>
+      } @else if (!grading.ready) {
+        <p class="text-sm">Thêm ít nhất một câu hỏi để xác nhận cách chấm.</p>
+      } @else if (grading.confirmed) {
+        <p class="text-sm">Đã xác nhận cách chấm cho toàn bộ đề.</p>
+      } @else {
+        <p class="text-sm">Xác nhận một lần cho toàn bộ đề ở bản hiện tại.</p>
+      }
+      @if (saveMessage()) {
+        <p role="status" class="text-sm font-semibold">{{ saveMessage() }}</p>
+      }
+      <div class="flex flex-wrap gap-3">
+      @if (grading.ready || exam.visibility === 'private') {
       <button
         type="button"
-        (click)="saveExam()"
+        (click)="saveExam(grading.ready && !grading.confirmed)"
         [disabled]="isSaving()"
         class="inline-flex items-center gap-2 px-8 py-3.5 rounded-full bg-brand-pink hover:bg-brand-pink/90 text-white font-bold text-base shadow-xl shadow-brand-pink/30 hover:scale-105 active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
       >
@@ -460,10 +479,12 @@
           <span>Đang lưu dữ liệu...</span>
         } @else {
           <app-icon name="check" size="sm" />
-          <span>Lưu đề thi HSK</span>
+          <span>{{ !grading.ready ? 'Lưu bản nháp' : grading.confirmed ? 'Lưu đề thi' : 'Xác nhận cách chấm và lưu đề' }}</span>
         }
       </button>
-    </div>
+      }
+      </div>
+    </section>
 
   </div>
 </div>

@@ -57,6 +57,9 @@ export class ExamTakeComponent implements OnInit, OnDestroy {
   examId = signal<string>('');
   exam = signal<Exam | null>(null);
   isLoading = signal<boolean>(true);
+  gradingUnavailable = signal(false);
+  containsAiQuestions = computed(() =>
+    this.exam()?.sections?.some(s => s.parts?.some(p => p.questions?.some(q => q.ai_grading))) ?? false);
   /** Đề người xem chưa làm được: class = chỉ học viên lớp, paid = cần cấp quyền, locked = sắp ra mắt */
   lockedAs = signal<'class' | 'paid' | 'locked' | null>(null);
   protected readonly unlockUrl = UNLOCK_CONTACT_URL;
@@ -69,6 +72,7 @@ export class ExamTakeComponent implements OnInit, OnDestroy {
 
   // Câu trả lời & Đánh dấu xem lại
   answers = signal<UserAnswers>({});
+  private aiSubmissionToken?: string;
   flaggedQuestionIds = signal<Set<string>>(new Set());
 
   // Điều hướng phần thi & câu hỏi
@@ -163,6 +167,7 @@ export class ExamTakeComponent implements OnInit, OnDestroy {
 
   async loadExam(id: string) {
     this.isLoading.set(true);
+    this.gradingUnavailable.set(false);
     let data = await this.examService.getExamWithDetails(id);
     // Đề nội bộ / học viên mà người xem không được làm: đọc được tên đề nhưng RLS không trả câu hỏi
     if (data && data.visibility !== 'public' && !data.sections?.length) {
@@ -173,6 +178,11 @@ export class ExamTakeComponent implements OnInit, OnDestroy {
     }
     this.exam.set(data);
     if (data) {
+      if (this.auth.isLearner() && !(await this.examService.isGradingReady(id))) {
+        this.gradingUnavailable.set(true);
+        this.isLoading.set(false);
+        return;
+      }
       const durSecs = (data.duration_mins || 90) * 60;
       this.initialDurationSeconds.set(durSecs);
       this.timeRemainingSeconds.set(durSecs);
@@ -230,6 +240,7 @@ export class ExamTakeComponent implements OnInit, OnDestroy {
   }
 
   startExam() {
+    if (this.gradingUnavailable()) return;
     this.isExamStarted.set(true);
     this.targetEndTimeMs = Date.now() + this.timeRemainingSeconds() * 1000;
     this.startTimer();
@@ -431,13 +442,23 @@ export class ExamTakeComponent implements OnInit, OnDestroy {
     const timeSpent = Math.max(0, this.initialDurationSeconds() - this.timeRemainingSeconds());
     // Persist server-graded answers before the answer-key RPC becomes available.
     if (this.auth.isLearner()) {
-      const saved = await this.studentService.submitAttempt(ex.id || '', this.answers(), timeSpent);
+      const hasAi = (ex.sections ?? []).some(s => s.parts?.some(p => p.questions?.some(q => q.ai_grading)));
+      if (hasAi) {
+        this.aiSubmissionToken ??= crypto.randomUUID();
+        this.saveDraft();
+      }
+      const saved = await this.studentService.submitAttempt(ex.id || '', this.answers(), timeSpent, this.aiSubmissionToken);
       if (saved.error) {
         this.isSubmitting.set(false);
         this.saveDraft();
         if (!force) this.startTimer();
-        this.toast.error('Chưa nộp được bài. Bài làm đã lưu trên máy, vui lòng thử lại.');
+        this.toast.error(saved.error);
         this.cdr.markForCheck();
+        return;
+      }
+      if (hasAi && saved.id) {
+        this.clearDraft(ex.id || '');
+        void this.router.navigate(['/exams', ex.id, 'result'], { queryParams: { attemptId: saved.id } });
         return;
       }
     }
@@ -475,6 +496,7 @@ export class ExamTakeComponent implements OnInit, OnDestroy {
     try {
       const draft = {
         answers: this.answers(),
+        aiSubmissionToken: this.aiSubmissionToken,
         flagged: Array.from(this.flaggedQuestionIds()),
         timeRemaining: this.timeRemainingSeconds(),
         targetEndTime: this.targetEndTimeMs,
@@ -489,6 +511,7 @@ export class ExamTakeComponent implements OnInit, OnDestroy {
       const str = sessionStorage.getItem(this.getDraftKey(id));
       if (!str) return;
       const draft = JSON.parse(str);
+      this.aiSubmissionToken = draft.aiSubmissionToken;
       if (draft.answers) this.answers.set(draft.answers);
       if (draft.flagged) this.flaggedQuestionIds.set(new Set(draft.flagged));
 

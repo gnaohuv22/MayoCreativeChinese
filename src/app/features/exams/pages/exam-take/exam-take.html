@@ -137,7 +137,7 @@
             <li>Đồng hồ đếm ngược sẽ bắt đầu chạy ngay khi bạn nhấn <strong>Bắt đầu làm bài</strong>.</li>
             <li>Hệ thống tự động lưu bài làm liên tục, bạn không lo mất dữ liệu nếu lỡ tải lại trang.</li>
             <li>Có thể sử dụng chức năng <strong>Gắn cờ (Flag)</strong> để đánh dấu câu hỏi cần xem lại trước khi nộp.</li>
-            <li>Khi thời gian làm bài kết thúc, hệ thống sẽ tự động nộp bài và tính điểm tức thì.</li>
+            <li>Khi hết giờ, hệ thống tự động nộp bài. {{ containsAiQuestions() ? 'Điểm sẽ cập nhật sau khi các câu tự luận được chấm.' : 'Bạn có thể xem điểm ngay sau khi nộp.' }}</li>
           </ul>
         </div>
 
@@ -148,6 +148,11 @@
             <span>Quay lại danh sách</span>
           </a>
 
+          @if (gradingUnavailable()) {
+            <p class="text-sm font-semibold text-amber-900 dark:text-amber-200" role="status">
+              Đề này chưa sẵn sàng để chấm. Vui lòng thử lại sau.
+            </p>
+          } @else {
           <button
             type="button"
             (click)="startExam()"
@@ -156,6 +161,7 @@
             <app-icon name="play" size="sm" />
             <span>Bắt đầu làm bài thi</span>
           </button>
+          }
         </div>
       </div>
     </div>

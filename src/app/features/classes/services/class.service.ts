@@ -36,7 +36,7 @@ const STUDENT_COLUMNS =
 const SUGGESTION_COLUMNS =
   'id, class_id, kind, exam_id, collection, levels, note, created_at, exam:exams(id, title, hsk_level, hsk_version, visibility)';
 export const ATTEMPT_COLUMNS =
-  'id, student_id, class_id, exam_id, score, total_score, passing_score, correct_count, question_count, section_scores, time_spent_secs, submitted_at, exam:exams(title, hsk_level, hsk_version)';
+  'id, student_id, class_id, exam_id, score, total_score, passing_score, correct_count, question_count, section_scores, time_spent_secs, submitted_at, grading_pending, has_ai_grading, exam:exams(title, hsk_level, hsk_version)';
 
 type ClassRow = Omit<SchoolClass, 'student_count'> & { students: { count: number }[] };
 

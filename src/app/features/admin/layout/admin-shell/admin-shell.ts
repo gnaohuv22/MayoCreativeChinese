@@ -47,6 +47,7 @@ export class AdminShellComponent {
   readonly visibleClassItems = computed(() => this.classItems.filter(i => !i.permission || this.auth.can(i.permission)));
 
   private readonly manageItems: AdminNavItem[] = [
+    { label: 'Chấm bài', hint: 'Xử lý yêu cầu chấm lại', route: '/admin/exam-grading', icon: 'document-text', permission: 'exam.review' },
     { label: 'Nhân sự', hint: 'Tài khoản, đặt lại mật khẩu', route: '/admin/staff', icon: 'users', permission: 'staff.manage' },
     { label: 'Vai trò & quyền', hint: 'Vai trò, quyền của nhân sự', route: '/admin/roles', icon: 'cog', permission: 'role.manage' },
     { label: 'Nhật ký hoạt động', hint: 'Ai đã làm gì, khi nào', route: '/admin/activity', icon: 'clock', permission: 'activity.read' },

@@ -1,6 +1,7 @@
 import {
   Component,
   OnInit,
+  OnDestroy,
   ChangeDetectionStrategy,
   inject,
   signal,
@@ -8,8 +9,10 @@ import {
   ChangeDetectorRef,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ExamService } from '../../services/exam.service';
+import { ExamGradingService } from '../../services/exam-grading.service';
 import { AuthService } from '../../../../services/auth.service';
 import { SECTION_TYPE_LABELS, formatAnswer } from '../../models/exam.model';
 import type { ExamSubmission, QuestionGradeResult } from '../../models/exam.model';
@@ -22,14 +25,24 @@ type FilterType = 'all' | 'correct' | 'incorrect' | 'unanswered';
 @Component({
   selector: 'app-exam-result',
   standalone: true,
-  imports: [CommonModule, RouterLink, AppIconComponent, HskBadgeComponent, NavHeaderComponent],
+  imports: [CommonModule, FormsModule, RouterLink, AppIconComponent, HskBadgeComponent, NavHeaderComponent],
   templateUrl: './exam-result.html',
   styleUrl: './exam-result.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ExamResultComponent implements OnInit {
+export class ExamResultComponent implements OnInit, OnDestroy {
   readonly sectionLabels = SECTION_TYPE_LABELS;
   readonly formatAnswer = formatAnswer;
+  readonly aiTooltip = 'Kết quả này do AI chấm và có thể mắc lỗi, vui lòng kiểm tra và chọn "Yêu cầu chấm lại" nếu phát hiện sai sót.';
+  readonly tooltipQuestion = signal<string | null>(null);
+  readonly reviewQuestion = signal<string | null>(null);
+  readonly reviewReason = signal('');
+  readonly reviewBusy = signal(false);
+  readonly reviewError = signal('');
+  readonly resultError = signal(false);
+  readonly attemptId = signal<string | null>(null);
+  private refreshTimer?: ReturnType<typeof setTimeout>;
+  private destroyed = false;
 
   hasOptionImages(q: QuestionGradeResult): boolean {
     return (q.options ?? []).some(o => !!o.image_url);
@@ -38,12 +51,14 @@ export class ExamResultComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly examService = inject(ExamService);
+  private readonly grading = inject(ExamGradingService);
   private readonly auth = inject(AuthService);
   private readonly cdr = inject(ChangeDetectorRef);
 
   submission = signal<ExamSubmission | null>(null);
   isLoading = signal<boolean>(true);
   currentFilter = signal<FilterType>('all');
+  readonly objectiveCount = computed(() => this.submission()?.questionResults.filter(q => !q.aiEnabled).length ?? 0);
 
   // Computed: Lọc câu hỏi theo trạng thái
   filteredQuestions = computed(() => {
@@ -54,7 +69,7 @@ export class ExamResultComponent implements OnInit {
     return sub.questionResults.filter(q => {
       const isUnanswered = !q.userAnswer || q.userAnswer.trim().length === 0;
       if (f === 'correct') return q.isCorrect;
-      if (f === 'incorrect') return !q.isCorrect && !isUnanswered;
+      if (f === 'incorrect') return !q.aiEnabled && !q.isCorrect && !isUnanswered;
       if (f === 'unanswered') return isUnanswered;
       return true;
     });
@@ -73,7 +88,7 @@ export class ExamResultComponent implements OnInit {
       const isUnanswered = !q.userAnswer || q.userAnswer.trim().length === 0;
       if (q.isCorrect) correct++;
       else if (isUnanswered) unanswered++;
-      else incorrect++;
+      else if (!q.aiEnabled) incorrect++;
     }
 
     return {
@@ -99,6 +114,14 @@ export class ExamResultComponent implements OnInit {
     this.route.queryParams.subscribe(params => {
       const subId = params['submissionId'];
       const examId = this.route.snapshot.paramMap.get('id');
+      clearTimeout(this.refreshTimer);
+      this.attemptId.set(params['attemptId'] ?? null);
+      if (this.attemptId() && examId) {
+        this.submission.set(null);
+        this.isLoading.set(true);
+        void this.loadAiResult();
+        return;
+      }
 
       if (subId) {
         const sub = this.examService.getSubmission(subId);
@@ -151,6 +174,53 @@ export class ExamResultComponent implements OnInit {
       this.isLoading.set(false);
       this.cdr.markForCheck();
     });
+  }
+
+  ngOnDestroy() {
+    this.destroyed = true;
+    clearTimeout(this.refreshTimer);
+  }
+
+  async loadAiResult() {
+    const id = this.attemptId();
+    const examId = this.route.snapshot.paramMap.get('id');
+    if (!id || !examId) return;
+    clearTimeout(this.refreshTimer);
+    await this.auth.ready;
+    const { result, error } = await this.grading.result(id, examId);
+    if (this.destroyed || this.attemptId() !== id) return;
+    if (!error) this.submission.set(result);
+    this.resultError.set(error);
+    this.isLoading.set(false);
+    if (error || result?.gradingPending || result?.questionResults.some(q => q.reviewRequested)) {
+      this.refreshTimer = setTimeout(() => void this.loadAiResult(), 8000);
+    }
+  }
+
+  startReview(questionId: string) {
+    this.tooltipQuestion.set(null);
+    this.reviewError.set('');
+    this.reviewReason.set('');
+    this.reviewQuestion.set(questionId);
+  }
+
+  async submitReview(questionId: string) {
+    const id = this.attemptId();
+    const reason = this.reviewReason().trim();
+    if (!id || !reason || this.reviewBusy()) return;
+    this.reviewBusy.set(true);
+    const error = await this.grading.requestReview(id, questionId, reason);
+    this.reviewBusy.set(false);
+    if (error) {
+      this.reviewError.set(error);
+      return;
+    }
+    this.submission.update(sub => sub && ({
+      ...sub,
+      questionResults: sub.questionResults.map(q => q.questionId === questionId ? { ...q, reviewRequested: true } : q),
+    }));
+    this.reviewQuestion.set(null);
+    void this.loadAiResult();
   }
 
   setFilter(f: FilterType) {

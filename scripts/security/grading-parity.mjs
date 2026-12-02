@@ -128,6 +128,7 @@ export async function verifyGradingParity(db) {
       '汉语',
       '\u00a0A\ufeff',
       '\u0085A',
+      ' ',
       '',
     ])
       for (const c of [
@@ -143,6 +144,13 @@ export async function verifyGradingParity(db) {
         '',
       ])
         add('', u, c, undefined, type);
+  add('', '他向老师道歉。', '', true, 'short_answer');
+  add('', ' ', '', false, 'short_answer');
+  add('', '天', '天', true, 'short_answer');
+  add('', '日', '天', false, 'short_answer');
+  add('', '我的汉语老师王老师影响了我。', '对我影响最大的人是我的汉语老师。\n她很有耐心。', true, 'essay');
+  add('', '我的汉语老师。', '', true, 'essay');
+  add('', ' ', '参考答案', false, 'essay');
   const result = await db.query(
     `select x.*, public.exam_answer_matches(u,c,type,content) as server
     from jsonb_to_recordset($1::jsonb) as x(content text,u text,c text,type text,client boolean,expected boolean)`,

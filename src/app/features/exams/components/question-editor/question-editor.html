@@ -207,10 +207,33 @@
     }
 
     <!-- 4. fill_blank / ordering / short_answer / essay -->
-    @if (questionType() !== 'single_choice' && questionType() !== 'true_false' && questionType() !== 'matching') {
+    @if (questionType() === 'short_answer' || questionType() === 'essay') {
+      <div class="space-y-3 rounded-xl border border-brand-navy/15 p-3 dark:border-white/15">
+        <label class="flex min-h-9 items-center gap-2 text-sm font-semibold text-brand-navy dark:text-white">
+          <input type="checkbox" [(ngModel)]="question().ai_grading" class="size-4 accent-brand-pink" />
+          Bật AI chấm câu này
+        </label>
+        @if (question().ai_grading) {
+          <label class="block space-y-1.5 text-xs font-semibold text-brand-navy dark:text-white">
+            <span>Tiêu chí bổ sung (không bắt buộc)</span>
+            <textarea rows="2" maxlength="3000" [(ngModel)]="question().ai_rubric"
+              placeholder="Ví dụ: Dùng đúng từ cho sẵn và viết câu phù hợp với tranh."
+              class="w-full rounded-lg border border-brand-navy/20 bg-white p-2.5 text-sm dark:border-white/20 dark:bg-brand-dark"></textarea>
+          </label>
+        }
+      </div>
+    }
+    @if (!((questionType() === 'short_answer' || questionType() === 'essay') && question().ai_grading) &&
+          questionType() !== 'single_choice' && questionType() !== 'true_false' && questionType() !== 'matching') {
       <div>
         <label class="block text-xs font-semibold text-brand-navy dark:text-white mb-1">
-          Đáp án chuẩn (Từ điền / Thứ tự sắp xếp / Chữ Hán):
+          @if (questionType() === 'essay') {
+            Đáp án tham khảo (tùy chọn):
+          } @else if (questionType() === 'short_answer') {
+            Đáp án chuẩn / Tham khảo (để trống nếu chưa bật AI và chấp nhận câu trả lời bất kỳ):
+          } @else {
+            Đáp án chuẩn (Từ điền / Thứ tự sắp xếp / Chữ Hán):
+          }
         </label>
         @if (questionType() === 'ordering' && orderingTokens().length > 1) {
           <app-ordering-answer
@@ -229,6 +252,13 @@
             placeholder="VD: 3124 / 我比妹妹高"
             class="w-full text-xs p-2.5 rounded-xl bg-zinc-50 dark:bg-brand-dark/60 border border-zinc-200 dark:border-white/10 text-brand-navy dark:text-white font-mono focus:outline-none focus:border-brand-pink"
           />
+        } @else if (questionType() === 'essay') {
+          <textarea
+            rows="4"
+            [(ngModel)]="question().correct_answer"
+            [placeholder]="getAnswerPlaceholder()"
+            class="w-full text-xs p-2.5 rounded-xl bg-zinc-50 dark:bg-brand-dark/60 border border-zinc-200 dark:border-white/10 text-brand-navy dark:text-white font-sans focus:outline-none focus:border-brand-pink leading-relaxed"
+          ></textarea>
         } @else {
           <input
             type="text"

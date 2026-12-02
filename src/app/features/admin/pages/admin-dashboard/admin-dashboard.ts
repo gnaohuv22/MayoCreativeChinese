@@ -34,7 +34,7 @@ interface InactiveStudent {
 interface RecentAttempt {
   id: string;
   submitted_at: string;
-  score: number;
+  score: number | null;
   total_score: number;
   passing_score: number | null;
   time_spent_secs: number | null;
@@ -120,7 +120,7 @@ export class AdminDashboardComponent {
   }
 
   passed(a: RecentAttempt): boolean | null {
-    return a.passing_score == null ? null : Number(a.score) >= Number(a.passing_score);
+    return a.score == null || a.passing_score == null ? null : Number(a.score) >= Number(a.passing_score);
   }
 
   minutes(secs: number | null): string {
