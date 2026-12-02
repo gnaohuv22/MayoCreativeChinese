@@ -38,6 +38,8 @@ export interface ExamQuestion {
   audio_url?: string | null;       // File âm thanh riêng của câu (phần nghe)
   image_url?: string | null;       // Hình ảnh kèm theo câu hỏi
   correct_answer: string;   // Đáp án đúng (vd: 'A', 'true', 'false', từ điền...)
+  ai_grading?: boolean;
+  ai_rubric?: string | null;
   explanation?: string | null;     // Lời giải thích / dịch nghĩa
   score: number;            // Điểm số cho câu hỏi này
   sort_order: number;
@@ -86,6 +88,7 @@ export interface Exam {
   description?: string | null;
   /** Bản nháp / Nội bộ / Công khai (migration 017) */
   visibility: ContentVisibility;
+  gradingConfirmed?: boolean;
   created_at?: string;
   updated_at?: string;
   sections?: ExamSection[];  // Cấu trúc lồng nhau khi fetch full đề
@@ -224,9 +227,14 @@ export interface QuestionGradeResult {
   userAnswer: string;
   correctAnswer: string;
   isCorrect: boolean;
-  scoreEarned: number;
+  scoreEarned: number | null;
   maxScore: number;
   explanation?: string | null;
+  aiEnabled?: boolean;
+  gradingSource?: 'objective' | 'pending' | 'ai' | 'teacher';
+  feedback?: string | null;
+  reviewRequested?: boolean;
+  partImageUrl?: string | null;
 }
 
 /** Kết quả điểm số từng Phần thi (Nghe, Đọc, Viết) */
@@ -238,6 +246,7 @@ export interface SectionScoreResult {
   totalQuestions: number;
   correctQuestions: number;
   percentage: number;
+  gradingPending?: boolean;
 }
 
 /** Toàn bộ bài nộp và kết quả bài thi */
@@ -259,4 +268,5 @@ export interface ExamSubmission {
   correctCount: number;
   sectionResults: SectionScoreResult[];
   questionResults: QuestionGradeResult[];
+  gradingPending?: boolean;
 }

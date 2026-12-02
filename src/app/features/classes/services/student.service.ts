@@ -59,12 +59,13 @@ export class StudentService {
   }
 
   /** Lưu bài nộp lên tài khoản (chỉ học viên; nhân sự làm bài thì không lưu) */
-  async submitAttempt(examId: string, answers: UserAnswers, timeSpentSeconds: number): Promise<{ error?: string }> {
+  async submitAttempt(examId: string, answers: UserAnswers, timeSpentSeconds: number, submissionToken?: string): Promise<{ id?: string; error?: string }> {
     if (!this.auth.isLearner()) return {};
-    const { error } = await this.supabase.rpc('submit_exam_attempt', {
-      p_attempt: { exam_id: examId, answers, time_spent_secs: timeSpentSeconds },
+    const { data, error } = await this.supabase.rpc('submit_exam_attempt', {
+      p_attempt: { exam_id: examId, answers, time_spent_secs: timeSpentSeconds, submission_token: submissionToken },
     });
     if (error) console.error('submit_exam_attempt failed:', error);
-    return error ? { error: error.message } : {};
+    return error ? { error: error.code === '22023' ? error.message : 'Chưa nộp được bài. Vui lòng thử lại.' }
+      : { id: data as string };
   }
 }

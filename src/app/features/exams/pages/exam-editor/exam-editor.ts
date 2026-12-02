@@ -44,6 +44,7 @@ export class ExamEditorComponent implements OnInit {
   isSaving = signal<boolean>(false);
   saveStatus = signal<'success' | 'error' | null>(null);
   saveMessage = signal<string | null>(null);
+  private savedGradingSignature: string | null = null;
 
   questionTypeLabels = QUESTION_TYPE_LABELS;
   readonly hasPartStimulus = hasPartStimulus;
@@ -77,6 +78,7 @@ export class ExamEditorComponent implements OnInit {
       if (data) {
         renumberQuestions(data);
         this.exam = data;
+        this.savedGradingSignature = data.gradingConfirmed ? this.gradingSignature() : null;
         this.cdr.markForCheck();
       }
     } else {
@@ -203,6 +205,58 @@ export class ExamEditorComponent implements OnInit {
     return partOptionLabels(part);
   }
 
+  private gradingSignature(): string {
+    const e = this.exam;
+    return JSON.stringify([
+      e.hsk_level, e.hsk_version, e.total_score, e.passing_score,
+      (e.sections ?? []).map(s => [s.section_type, s.max_score, s.instructions, s.audio_url,
+        (s.parts ?? []).map(p => [p.question_type, p.instructions, p.example_text, p.stimulus_text, p.stimulus_image_url,
+          p.stimulus_audio_url, p.option_labels, (p.questions ?? []).map(q => [
+            q.content, q.audio_url, q.image_url, q.correct_answer, q.score, !!q.ai_grading,
+            q.ai_grading ? q.ai_rubric?.trim() || null : null,
+            (q.options ?? []).map(o => [o.label, o.content, o.image_url]),
+          ])])]),
+    ]);
+  }
+
+  gradingCheck() {
+    let ai = 0;
+    let objective = 0;
+    const missing: number[] = [];
+    let questionNum = 0;
+    for (const s of this.exam.sections ?? []) {
+      for (const p of s.parts ?? []) {
+        for (const q of p.questions ?? []) {
+          questionNum++;
+          const key = (q.correct_answer ?? '').trim();
+          const alternatives = key.toLowerCase().split(/[/|,]|hoặc/).map(a => a.trim()).filter(Boolean);
+          const labels = p.question_type === 'matching' ? partOptionLabels(p) : (q.options ?? []).map(o => o.label);
+          const validKey =
+            p.question_type === 'short_answer' || p.question_type === 'essay'
+              ? true
+              : alternatives.length > 0 && (
+                  p.question_type === 'matching' || p.question_type === 'single_choice'
+                    ? labels.some(label => alternatives.includes(label.trim().toLowerCase()))
+                    : p.question_type === 'true_false'
+                      ? ['true', 't', '1', 'đúng', 'dung', '对', 'dui', 'false', 'f', '0', 'sai', '错', 'cuo'].includes(key.toLowerCase())
+                      : true
+                );
+          const validAi = ['short_answer', 'essay'].includes(p.question_type) &&
+            !!(q.content?.trim() || q.image_url || p.stimulus_image_url || p.stimulus_text?.trim() || p.instructions?.trim());
+          if (s.section_type === 'speaking' || !(Number(q.score) > 0) || (q.ai_grading ? !validAi : !validKey)) {
+            missing.push(questionNum);
+          } else if (q.ai_grading) {
+            ai++;
+          } else {
+            objective++;
+          }
+        }
+      }
+    }
+    return { ai, objective, missing, ready: questionNum > 0 && missing.length === 0,
+      confirmed: this.savedGradingSignature === this.gradingSignature() };
+  }
+
   /** Đặt tên đề theo quy ước "HSK 3 - ĐỀ THI THỬ 01" (số thứ tự = số đề cùng cấp hiện có + 1) */
   async applySuggestedTitle() {
     const level = Number(this.exam.hsk_level);
@@ -214,7 +268,8 @@ export class ExamEditorComponent implements OnInit {
     this.cdr.markForCheck();
   }
 
-  async saveExam() {
+  async saveExam(confirmGrading = false) {
+    if (this.isSaving()) return;
     if (!this.exam.title.trim()) {
       this.saveStatus.set('error');
       this.saveMessage.set('Vui lòng nhập tên đề thi!');
@@ -232,13 +287,16 @@ export class ExamEditorComponent implements OnInit {
     this.saveStatus.set(null);
     this.saveMessage.set(null);
 
-    const res = await this.examService.saveFullExam(this.exam);
+    const submittedSignature = this.gradingSignature();
+    const res = await this.examService.saveFullExam(this.exam, confirmGrading);
     this.isSaving.set(false);
 
     if (res.error) {
       this.saveStatus.set('error');
       this.saveMessage.set(`Lưu đề thi thất bại: ${res.error}`);
     } else {
+      if (confirmGrading) this.savedGradingSignature = submittedSignature;
+      else if (this.savedGradingSignature !== submittedSignature) this.savedGradingSignature = null;
       this.saveStatus.set('success');
       this.saveMessage.set('Đã lưu toàn bộ đề thi HSK thành công!');
       if (!this.isEditMode() && res.id) {

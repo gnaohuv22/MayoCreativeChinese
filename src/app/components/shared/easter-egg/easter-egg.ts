@@ -106,7 +106,7 @@ export class EasterEggComponent {
     const auth = this.injector.get(AuthService);
     await auth.ready;
     const progress = await this.injector.get(ProgressService).allProgress().catch(() => []);
-    let attempts: { score: number; total_score: number; passing_score: number | null }[] = [];
+    let attempts: { score: number | null; total_score: number; passing_score: number | null }[] = [];
     if (auth.isLearner()) {
       const { StudentService } = await import('../../../features/classes/services/student.service');
       attempts = await this.injector.get(StudentService).myAttempts(200);
@@ -114,7 +114,7 @@ export class EasterEggComponent {
 
     const mastered = progress.filter(p => p.confidence === 3).length;
     const lastStudied = progress.reduce((max, p) => Math.max(max, p.lastReviewed ?? 0), 0);
-    const percents = attempts.filter(a => Number(a.total_score) > 0).map(a => Number(a.score) / Number(a.total_score));
+    const percents = attempts.filter(a => a.score != null && Number(a.total_score) > 0).map(a => Number(a.score) / Number(a.total_score));
     this.summary.set({
       name: auth.isLearner() ? auth.displayName() : null,
       signedIn: auth.isLearner() || auth.isStaff(),
@@ -124,7 +124,7 @@ export class EasterEggComponent {
       bookmarked: progress.filter(p => p.bookmarked).length,
       lastStudied: lastStudied || null,
       exams: attempts.length,
-      passed: attempts.filter(a => a.passing_score != null && Number(a.score) >= Number(a.passing_score)).length,
+      passed: attempts.filter(a => a.score != null && a.passing_score != null && Number(a.score) >= Number(a.passing_score)).length,
       bestPercent: percents.length ? Math.round(Math.max(...percents) * 100) : null,
       rank: RANKS.find(r => mastered >= r.min)!,
     });

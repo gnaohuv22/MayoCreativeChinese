@@ -71,6 +71,8 @@ declare
   alt text;
 begin
   if u = '' then return false; end if;
+  if p_type = 'essay' then return true; end if;
+  if p_type = 'short_answer' and c = '' then return true; end if;
   if p_type = 'ordering' then
     u := public.exam_ordering_key(p_user, p_content);
     if u = '' then return false; end if;

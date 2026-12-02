@@ -255,9 +255,13 @@
                         <td class="px-3 py-3 font-bold whitespace-nowrap">{{ studentNames().get(a.student_id) ?? '—' }}</td>
                         <td class="px-3 py-3">{{ a.exam?.title }}</td>
                         <td class="px-3 py-3 whitespace-nowrap">
-                          <span class="font-bold" [class]="scoreClass({ score: +a.score, passing: a.passing_score == null ? null : +a.passing_score })">{{ a.score }}</span><span class="text-zinc-400">/{{ a.total_score }}</span>
+                          @if (a.score == null) {
+                            <span class="text-xs font-semibold">Đang chấm</span>
+                          } @else {
+                            <span class="font-bold" [class]="scoreClass({ score: +a.score, passing: a.passing_score == null ? null : +a.passing_score })">{{ a.score }}</span><span class="text-zinc-400">/{{ a.total_score }}</span>
+                          }
                         </td>
-                        <td class="px-3 py-3 whitespace-nowrap">{{ a.correct_count }}/{{ a.question_count }}</td>
+                        <td class="px-3 py-3 whitespace-nowrap">{{ a.has_ai_grading ? '—' : a.correct_count + '/' + a.question_count }}</td>
                         <td class="px-3 py-3 text-xs whitespace-nowrap">{{ formatDuration(a.time_spent_secs) }}</td>
                       </tr>
                     } @empty {

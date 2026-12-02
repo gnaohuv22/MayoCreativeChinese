@@ -132,6 +132,13 @@ export const routes: Routes = [
           import('./features/exams/pages/exam-manage/exam-manage').then(m => m.ExamManageComponent),
       },
       {
+        path: 'exam-grading',
+        title: 'Chấm bài',
+        canActivate: [permissionGuard('exam.review')],
+        loadComponent: () =>
+          import('./features/exams/pages/exam-grading/exam-grading').then(m => m.ExamGradingComponent),
+      },
+      {
         path: 'exams/new',
         canActivate: [permissionGuard('content.create')],
         loadComponent: () =>

@@ -1,0 +1,16 @@
+.review-layout {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+
+.review-copy {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 768px) {
+  .review-layout {
+    grid-template-columns: minmax(13rem, 1fr) minmax(0, 2fr);
+  }
+}

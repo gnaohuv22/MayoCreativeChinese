@@ -52,6 +52,7 @@ export type Permission =
   | 'content.create'
   | 'content.update'
   | 'content.delete'
+  | 'exam.review'
   | 'staff.manage'
   | 'activity.read'
   | 'role.manage'

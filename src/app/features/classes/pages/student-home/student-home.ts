@@ -71,7 +71,9 @@ export class StudentHomeComponent {
   /** exam_id → điểm cao nhất */
   readonly bestScores = computed(() => {
     const map = new Map<string, number>();
-    for (const a of this.attempts()) map.set(a.exam_id, Math.max(map.get(a.exam_id) ?? 0, Number(a.score)));
+    for (const a of this.attempts()) {
+      if (a.score != null) map.set(a.exam_id, Math.max(map.get(a.exam_id) ?? 0, Number(a.score)));
+    }
     return map;
   });
 
@@ -128,7 +130,7 @@ export class StudentHomeComponent {
   }
 
   passed(a: ExamAttempt): boolean | null {
-    return a.passing_score == null ? null : Number(a.score) >= Number(a.passing_score);
+    return a.score == null || a.passing_score == null ? null : Number(a.score) >= Number(a.passing_score);
   }
 
   async signOut() {

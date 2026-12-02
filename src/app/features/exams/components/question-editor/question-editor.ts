@@ -99,7 +99,9 @@ export class QuestionEditorComponent {
       case 'ordering':
         return 'Nhập thứ tự đúng (VD: ①④②③ hoặc ②①③④)';
       case 'short_answer':
-        return 'Nhập chữ Hán đúng (VD: 天, 喝, 医院...)';
+        return 'Nhập chữ Hán đúng (VD: 天, 喝, 医院...) hoặc để trống nếu chưa dùng AI';
+      case 'essay':
+        return 'Nhập đoạn văn mẫu tham khảo (có thể để trống nếu chưa dùng AI)...';
       case 'matching':
         return 'Nhập cặp nối (VD: 1-C, 2-A, 3-B)';
       default:

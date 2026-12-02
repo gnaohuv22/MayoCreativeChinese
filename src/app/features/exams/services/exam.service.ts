@@ -24,7 +24,7 @@ const EXAM_COLUMNS = 'id, title, hsk_level, hsk_version, duration_mins, total_sc
 const SECTION_COLUMNS = 'id, exam_id, section_type, title, sort_order, max_score, instructions, audio_url';
 const PART_COLUMNS = 'id, section_id, title, question_type, instructions, sort_order, example_text, stimulus_text, stimulus_image_url, stimulus_audio_url, option_labels';
 /** Cột học viên (anon) được đọc — đáp án lấy riêng qua get_exam_answers (migration 011) */
-const QUESTION_PUBLIC_COLUMNS = 'id, part_id, question_num, content, audio_url, image_url, score, sort_order';
+const QUESTION_PUBLIC_COLUMNS = 'id, part_id, question_num, content, audio_url, image_url, score, sort_order, ai_grading';
 const OPTION_COLUMNS = 'id, question_id, label, content, image_url, sort_order';
 
 /** Cache phía học viên (đề đã xuất bản, không kèm đáp án); ghi bất kỳ → xoá cache */
@@ -106,6 +106,11 @@ export class ExamService {
     return exam && structuredClone(exam);
   }
 
+  async isGradingReady(examId: string): Promise<boolean> {
+    const { data, error } = await this.supabase.rpc('exam_grading_ready', { p_exam_id: examId });
+    return !error && data === true;
+  }
+
   private async loadExamWithDetails(examId: string, withAnswers: boolean): Promise<Exam | null> {
     const questionColumns = QUESTION_PUBLIC_COLUMNS;
     const { data, error } = await this.supabase
@@ -153,8 +158,20 @@ export class ExamService {
     }
 
     if (withAnswers) {
-      const result = await this.attachAnswers(exam);
-      if (result.error) return null;
+      const [result, grading] = await Promise.all([
+        this.attachAnswers(exam),
+        this.supabase.rpc('exam_grading_editor_config', { p_exam_id: examId }),
+      ]);
+      if (result.error || grading.error) return null;
+      const config = grading.data as { confirmed: boolean; rubrics: Record<string, string> };
+      exam.gradingConfirmed = config.confirmed;
+      for (const sec of exam.sections ?? []) {
+        for (const part of sec.parts ?? []) {
+          for (const question of part.questions ?? []) {
+            question.ai_rubric = config.rubrics[question.id ?? ''] ?? null;
+          }
+        }
+      }
     }
     return exam;
   }
@@ -234,12 +251,14 @@ export class ExamService {
    * Lưu toàn bộ cấu trúc đề thi (Exam + Sections + Parts + Questions + Options)
    * qua RPC save_full_exam — một transaction, lỗi ở bất kỳ cấp nào sẽ rollback toàn bộ.
    */
-  async saveFullExam(exam: Exam): Promise<{ id?: string; error?: string }> {
+  async saveFullExam(exam: Exam, confirmGrading = false): Promise<{ id?: string; error?: string }> {
     this.cache.clear();
     const expired = await sessionError();
     if (expired) return { error: expired };
     renumberQuestions(exam);
-    const { data, error } = await this.supabase.rpc('save_full_exam', { p_exam: exam });
+    const { data, error } = await this.supabase.rpc('save_full_exam', {
+      p_exam: { ...exam, confirm_grading: confirmGrading },
+    });
     if (error) {
       console.error('Lỗi khi lưu đề thi:', error);
       return { error: writeErrorMessage(error) };
@@ -340,7 +359,7 @@ export class ExamService {
           const userAns = (answers[qId] || '').trim();
           const correctAns = (q.correct_answer || '').trim();
 
-          const isCorrect = this.checkAnswerCorrectness(userAns, correctAns, part.question_type, q.content);
+          const isCorrect = !q.ai_grading && this.checkAnswerCorrectness(userAns, correctAns, part.question_type, q.content);
           const earned = isCorrect ? qMaxScore : 0;
 
           if (isCorrect) {
@@ -360,11 +379,12 @@ export class ExamService {
             imageUrl: q.image_url,
             options: q.options,
             userAnswer: userAns,
-            correctAnswer: correctAns,
+            correctAnswer: q.ai_grading ? '' : correctAns,
             isCorrect,
             scoreEarned: earned,
             maxScore: qMaxScore,
             explanation: q.explanation,
+            aiEnabled: q.ai_grading,
           });
         }
       }
@@ -415,6 +435,7 @@ export class ExamService {
       correctCount,
       sectionResults,
       questionResults,
+      gradingPending: questionResults.some(q => q.aiEnabled),
     };
 
     this.saveSubmission(submission);
@@ -423,15 +444,17 @@ export class ExamService {
 
   /** So khớp đáp án người học với đáp án đúng theo từng dạng câu hỏi */
   private checkAnswerCorrectness(userAns: string, correctAns: string, questionType: string, content?: string | null): boolean {
-    if (!userAns) return false;
+    const normUser = userAns.trim().toLowerCase();
+    if (!normUser) return false;
+    const normCorrect = correctAns.trim().toLowerCase();
+
+    if (questionType === 'essay') return true;
+    if (questionType === 'short_answer' && !normCorrect) return true;
 
     // Sắp xếp câu: đáp án đúng có thể viết "①④②③", "1423" hoặc cả câu — đổi hết về số khoanh tròn rồi so
     if (questionType === 'ordering') {
       return orderingAnswerMatches(userAns, correctAns, parseOrderingTokens(content));
     }
-
-    const normUser = userAns.trim().toLowerCase();
-    const normCorrect = correctAns.trim().toLowerCase();
 
     if (questionType === 'true_false') {
       const isUserTrue = ['true', 't', '1', 'đúng', 'dung', '对', 'dui'].includes(normUser);

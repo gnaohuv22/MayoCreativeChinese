@@ -127,6 +127,7 @@ export class ClassDetailComponent {
       for (const a of this.attempts()) {
         if (a.student_id !== student.user_id) continue;
         attempts++;
+        if (a.score == null) continue;
         const prev = best.get(a.exam_id);
         best.set(a.exam_id, {
           score: Math.max(prev?.score ?? 0, Number(a.score)),

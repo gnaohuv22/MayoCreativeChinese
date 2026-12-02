@@ -189,12 +189,21 @@
               @for (a of attempts(); track a.id) {
                 <li class="flex items-center gap-4 p-4">
                   <div class="flex-1 min-w-0">
-                    <a [routerLink]="['/exams', a.exam_id, 'take']" class="text-sm font-bold text-brand-navy dark:text-white hover:text-brand-pink truncate block">{{ a.exam?.title }}</a>
-                    <p class="text-[11px] text-zinc-500 dark:text-zinc-400">{{ formatDateTime(a.submitted_at) }} · Đúng {{ a.correct_count }}/{{ a.question_count }}</p>
+                    <a [routerLink]="['/exams', a.exam_id, a.has_ai_grading ? 'result' : 'take']"
+                      [queryParams]="a.has_ai_grading ? { attemptId: a.id } : null"
+                      class="text-sm font-bold text-brand-navy dark:text-white hover:text-brand-pink truncate block">{{ a.exam?.title }}</a>
+                    <p class="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      {{ formatDateTime(a.submitted_at) }}
+                      @if (!a.has_ai_grading) { · Đúng {{ a.correct_count }}/{{ a.question_count }} }
+                    </p>
                   </div>
                   <span class="text-right shrink-0">
-                    <span class="text-base font-black" [class.text-emerald-600]="passed(a) === true" [class.text-red-600]="passed(a) === false">{{ a.score }}</span>
-                    <span class="text-xs text-zinc-400 dark:text-zinc-400">/{{ a.total_score }}</span>
+                    @if (a.grading_pending) {
+                      <span class="text-xs font-bold">Đang chấm</span>
+                    } @else {
+                      <span class="text-base font-black" [class.text-emerald-600]="passed(a) === true" [class.text-red-600]="passed(a) === false">{{ a.score }}</span>
+                      <span class="text-xs text-zinc-400 dark:text-zinc-400">/{{ a.total_score }}</span>
+                    }
                   </span>
                 </li>
               } @empty {
