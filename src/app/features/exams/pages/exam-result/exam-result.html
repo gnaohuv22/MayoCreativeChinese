@@ -125,7 +125,7 @@
 
         @if (hasAiGrades()) {
           <p role="note" class="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
-            Bài này có câu do AI chấm. Điểm và nhận xét của AI chỉ để tham khảo và có thể sai, điểm giáo viên chấm mới là kết quả chính thức.
+            Bài này có câu do Trợ giảng MCC (AI) chấm. Điểm và nhận xét của AI chỉ để tham khảo và có thể sai, điểm giáo viên chấm mới là kết quả chính thức.
           </p>
         }
 
@@ -288,7 +288,7 @@
                       (keydown.escape)="tooltipQuestion.set(null)"
                       (click)="tooltipQuestion.set(q.questionId)">
                       <app-icon name="question-mark" size="xs" />
-                      AI chấm
+                      Trợ giảng MCC
                     </button>
                     <span role="tooltip" class="ai-grade-tooltip"
                       [attr.id]="'ai-grade-help-' + q.questionId"
@@ -300,7 +300,7 @@
                 } @else if (q.gradingSource === 'pending') {
                   <span class="text-sm font-semibold">{{ q.reviewRequested ? 'Chờ giáo viên chấm' : 'Đang chấm' }}</span>
                 } @else if (q.aiEnabled && !attemptId()) {
-                  <span class="text-sm font-semibold">Câu AI chấm · Xem thử</span>
+                  <span class="text-sm font-semibold">Trợ giảng MCC · Xem thử</span>
                 } @else if (q.isCorrect) {
                   <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
                     <app-icon name="check-circle" size="xs" />
@@ -396,7 +396,7 @@
 
               @if (q.feedback) {
                 <div class="space-y-1 text-sm">
-                  <h3 class="font-bold">{{ q.gradingSource === 'teacher' ? 'Nhận xét của giáo viên' : 'Nhận xét của AI' }}</h3>
+                  <h3 class="font-bold">{{ q.gradingSource === 'teacher' ? 'Nhận xét của giáo viên' : 'Nhận xét của Trợ giảng MCC' }}</h3>
                   <p class="whitespace-pre-wrap [overflow-wrap:anywhere]">{{ q.feedback }}</p>
                 </div>
               }

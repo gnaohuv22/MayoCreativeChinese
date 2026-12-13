@@ -33,7 +33,7 @@ type FilterType = 'all' | 'correct' | 'incorrect' | 'unanswered';
 export class ExamResultComponent implements OnInit, OnDestroy {
   readonly sectionLabels = SECTION_TYPE_LABELS;
   readonly formatAnswer = formatAnswer;
-  readonly aiTooltip = 'Điểm do AI chấm chỉ để tham khảo và có thể sai. Chọn "Yêu cầu chấm lại" để giáo viên xem lại câu này.';
+  readonly aiTooltip = 'Trợ giảng MCC chấm bằng AI, điểm chỉ để tham khảo và có thể sai. Chọn "Yêu cầu chấm lại" để giáo viên xem lại câu này.';
   readonly tooltipQuestion = signal<string | null>(null);
   readonly reviewQuestion = signal<string | null>(null);
   readonly reviewReason = signal('');
