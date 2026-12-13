@@ -235,7 +235,7 @@ function submitMethod() {
   );
   return ctx.exports.Subject.prototype.submitExam;
 }
-function submitHarness({ learner = true, save = async () => ({}) } = {}) {
+function submitHarness({ learner = true, save = async () => ({}), unsaved = [] } = {}) {
   const calls = [];
   let busy = false;
   return {
@@ -263,6 +263,8 @@ function submitHarness({ learner = true, save = async () => ({}) } = {}) {
       initialDurationSeconds: () => 90,
       timeRemainingSeconds: () => 30,
       auth: { isLearner: () => learner },
+      recordings: { settle: async () => unsaved },
+      closeSubmitModal() {},
       studentService: {
         submitAttempt: async (...args) => {
           calls.push('save');
@@ -301,6 +303,7 @@ test('exam submission commits before loading answers and only then shows results
   });
   const { calls, context } = submitHarness({ save: () => deferred });
   const pending = submitMethod().call(context);
+  await new Promise(setImmediate);
   assert.deepEqual(calls, ['stop', 'save']);
   release({});
   await pending;
@@ -310,6 +313,12 @@ test('failed exam persistence keeps draft and never requests keys or grades', as
   const { calls, context } = submitHarness({ save: async () => ({ error: 'offline' }) });
   await submitMethod().call(context);
   assert.deepEqual(calls, ['stop', 'save', 'draft', 'timer', 'error']);
+  assert.equal(context.isSubmitting(), false);
+});
+test('recordings that failed to upload keep the draft and block submission', async () => {
+  const { calls, context } = submitHarness({ unsaved: ['q'] });
+  await submitMethod().call(context);
+  assert.deepEqual(calls, ['stop', 'draft', 'timer', 'error']);
   assert.equal(context.isSubmitting(), false);
 });
 test('staff practice can review without writing a learner attempt', async () => {

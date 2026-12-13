@@ -31,6 +31,22 @@ export async function compressAudio(file: File): Promise<File> {
   }
 }
 
+/** Dưới mức này coi như micro không thu được giọng nói */
+const SILENCE_PEAK = 0.02;
+const MIN_SPEECH_SECS = 1;
+
+/**
+ * Đổi bản ghi của MediaRecorder (webm / mp4 tuỳ trình duyệt) thành MP3 mono, vì model nghe
+ * chỉ nhận wav và mp3. Trả null nếu bản ghi quá ngắn hoặc im lặng.
+ */
+export async function encodeSpeech(recording: Blob): Promise<Blob | null> {
+  const ctx = new OfflineAudioContext(1, 1, SAMPLE_RATE);
+  const audio = await ctx.decodeAudioData(await recording.arrayBuffer());
+  const samples = downmix(audio);
+  if (audio.duration < MIN_SPEECH_SECS || !samples.some(sample => Math.abs(sample) > SILENCE_PEAK)) return null;
+  return encodeInWorker({ samples, sampleRate: SAMPLE_RATE, kbps: KBPS });
+}
+
 function downmix(audio: AudioBuffer): Float32Array {
   // Bản sao: mảng gửi sang worker bị chuyển quyền sở hữu (transfer), không chuyển được bộ nhớ của AudioBuffer
   if (audio.numberOfChannels === 1) return audio.getChannelData(0).slice();

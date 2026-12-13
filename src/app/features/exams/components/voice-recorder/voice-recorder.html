@@ -1,0 +1,64 @@
+@let s = state();
+<div class="space-y-3 rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-white/10 dark:bg-white/5">
+  @if (s.busy === 'recording') {
+    <div class="flex flex-wrap items-center gap-4">
+      <button
+        type="button"
+        (click)="stop()"
+        class="inline-flex min-h-11 items-center gap-2 rounded-full bg-rose-600 px-5 text-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-pink cursor-pointer"
+      >
+        <span class="h-3 w-3 rounded-xs bg-current" aria-hidden="true"></span>
+        <span>Dừng ghi</span>
+      </button>
+      <span class="flex items-center gap-2 text-sm font-bold tabular-nums text-brand-navy dark:text-white">
+        <span class="recording-dot h-2.5 w-2.5 rounded-full bg-rose-600" aria-hidden="true"></span>
+        {{ clock(s.seconds) }} / {{ clock(limit()) }}
+      </span>
+      <span class="sr-only" role="status">Đang ghi âm</span>
+    </div>
+  } @else if (s.busy) {
+    <p role="status" class="flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-navy dark:text-white">
+      <app-icon name="arrow-path" size="sm" customClass="animate-spin" />
+      {{ s.busy === 'starting' ? 'Đang mở micro…' : 'Đang lưu bản ghi…' }}
+    </p>
+  } @else {
+    @if (s.url) {
+      <audio controls preload="metadata" [src]="s.url" class="h-10 w-full" aria-label="Nghe lại bản ghi"></audio>
+    }
+    <div class="flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        (click)="start()"
+        [disabled]="disabled()"
+        [class.bg-brand-pink]="!hasRecording()"
+        [class.text-white]="!hasRecording()"
+        [class.border-brand-pink]="!hasRecording()"
+        [class.border-brand-navy/25]="hasRecording()"
+        [class.dark:border-white/25]="hasRecording()"
+        [class.text-brand-navy]="hasRecording()"
+        [class.dark:text-white]="hasRecording()"
+        class="inline-flex min-h-11 items-center gap-2 rounded-full border px-5 text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-pink disabled:opacity-50 cursor-pointer"
+      >
+        <app-icon name="microphone" size="sm" />
+        <span>{{ hasRecording() ? 'Ghi lại' : 'Ghi âm' }}</span>
+      </button>
+      @if (s.uploadFailed) {
+        <button type="button" (click)="retryUpload()" [disabled]="disabled()"
+          class="min-h-11 px-2 text-sm font-bold text-brand-pink dark:text-brand-accent underline underline-offset-4 disabled:opacity-50 cursor-pointer">
+          Tải lên lại
+        </button>
+      }
+      @if (hasRecording()) {
+        <button type="button" (click)="remove()" [disabled]="disabled()"
+          class="min-h-11 px-2 text-sm font-semibold text-zinc-600 dark:text-zinc-300 disabled:opacity-50 cursor-pointer">
+          Xoá
+        </button>
+      } @else {
+        <span class="text-xs font-semibold text-zinc-500 dark:text-zinc-400">Tối đa {{ limitLabel() }}</span>
+      }
+    </div>
+  }
+  @if (s.error) {
+    <p role="alert" class="text-sm font-semibold text-rose-700 dark:text-rose-300">{{ s.error }}</p>
+  }
+</div>

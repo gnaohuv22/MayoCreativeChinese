@@ -14,18 +14,19 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ExamService } from '../../services/exam.service';
 import { ExamGradingService } from '../../services/exam-grading.service';
 import { AuthService } from '../../../../services/auth.service';
-import { SECTION_TYPE_LABELS, formatAnswer } from '../../models/exam.model';
+import { SECTION_TYPE_LABELS, formatAnswer, isSpokenType } from '../../models/exam.model';
 import type { ExamSubmission, QuestionGradeResult } from '../../models/exam.model';
 import { AppIconComponent } from '../../../../components/shared/icon/app-icon';
 import { HskBadgeComponent } from '../../../../components/shared/badge/hsk-badge';
 import { NavHeaderComponent } from '../../../../components/shared/nav-header/nav-header';
+import { SpeakingGradeComponent } from '../../components/speaking-grade/speaking-grade';
 
 type FilterType = 'all' | 'correct' | 'incorrect' | 'unanswered';
 
 @Component({
   selector: 'app-exam-result',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, AppIconComponent, HskBadgeComponent, NavHeaderComponent],
+  imports: [CommonModule, FormsModule, RouterLink, AppIconComponent, HskBadgeComponent, NavHeaderComponent, SpeakingGradeComponent],
   templateUrl: './exam-result.html',
   styleUrl: './exam-result.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,7 +34,8 @@ type FilterType = 'all' | 'correct' | 'incorrect' | 'unanswered';
 export class ExamResultComponent implements OnInit, OnDestroy {
   readonly sectionLabels = SECTION_TYPE_LABELS;
   readonly formatAnswer = formatAnswer;
-  readonly aiTooltip = 'Kết quả này do AI chấm và có thể mắc lỗi, vui lòng kiểm tra và chọn "Yêu cầu chấm lại" nếu phát hiện sai sót.';
+  readonly isSpokenType = isSpokenType;
+  readonly aiTooltip = 'Điểm do AI chấm chỉ để tham khảo và có thể sai. Chọn "Yêu cầu chấm lại" để giáo viên xem lại câu này.';
   readonly tooltipQuestion = signal<string | null>(null);
   readonly reviewQuestion = signal<string | null>(null);
   readonly reviewReason = signal('');
@@ -48,6 +50,12 @@ export class ExamResultComponent implements OnInit, OnDestroy {
     return (q.options ?? []).some(o => !!o.image_url);
   }
 
+  /** Câu nói chưa có bản chép lời vẫn là câu đã làm (đang chờ chấm hoặc chờ giáo viên) */
+  isUnanswered(q: QuestionGradeResult): boolean {
+    if (isSpokenType(q.questionType) && q.gradingSource && q.gradingSource !== 'objective') return false;
+    return !q.userAnswer?.trim();
+  }
+
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly examService = inject(ExamService);
@@ -59,6 +67,7 @@ export class ExamResultComponent implements OnInit, OnDestroy {
   isLoading = signal<boolean>(true);
   currentFilter = signal<FilterType>('all');
   readonly objectiveCount = computed(() => this.submission()?.questionResults.filter(q => !q.aiEnabled).length ?? 0);
+  readonly hasAiGrades = computed(() => this.submission()?.questionResults.some(q => q.gradingSource === 'ai') ?? false);
 
   // Computed: Lọc câu hỏi theo trạng thái
   filteredQuestions = computed(() => {
@@ -67,7 +76,7 @@ export class ExamResultComponent implements OnInit, OnDestroy {
 
     const f = this.currentFilter();
     return sub.questionResults.filter(q => {
-      const isUnanswered = !q.userAnswer || q.userAnswer.trim().length === 0;
+      const isUnanswered = this.isUnanswered(q);
       if (f === 'correct') return q.isCorrect;
       if (f === 'incorrect') return !q.aiEnabled && !q.isCorrect && !isUnanswered;
       if (f === 'unanswered') return isUnanswered;
@@ -85,7 +94,7 @@ export class ExamResultComponent implements OnInit, OnDestroy {
     let unanswered = 0;
 
     for (const q of sub.questionResults) {
-      const isUnanswered = !q.userAnswer || q.userAnswer.trim().length === 0;
+      const isUnanswered = this.isUnanswered(q);
       if (q.isCorrect) correct++;
       else if (isUnanswered) unanswered++;
       else if (!q.aiEnabled) incorrect++;

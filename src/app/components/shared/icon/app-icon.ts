@@ -31,6 +31,7 @@ export type IconName =
   | 'play'
   | 'pause'
   | 'speaker-wave'
+  | 'microphone'
   | 'flag'
   | 'check-circle'
   | 'x-circle'

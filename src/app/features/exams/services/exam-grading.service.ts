@@ -1,13 +1,13 @@
 import { Injectable } from '@angular/core';
 import { getSupabase } from '../../../services/supabase.client';
-import type { ExamSubmission, QuestionGradeResult } from '../models/exam.model';
+import type { ExamSubmission, QuestionGradeResult, SpeakingSubScore } from '../models/exam.model';
 
 export interface ExamReview {
   attemptId: string;
   questionId: string;
   examTitle: string;
   submittedAt: string;
-  question: Pick<QuestionGradeResult, 'questionNum' | 'content' | 'imageUrl' | 'partImageUrl'> & {
+  question: Pick<QuestionGradeResult, 'questionNum' | 'questionType' | 'content' | 'imageUrl' | 'partImageUrl'> & {
     instructions?: string | null;
     stimulus?: string | null;
   };
@@ -17,6 +17,10 @@ export interface ExamReview {
   maxScore: number;
   score: number | null;
   rubric: string | null;
+  recordingPath?: string | null;
+  subScores?: SpeakingSubScore[] | null;
+  /** Bài mẫu / bản dịch mẫu của câu nói */
+  reference?: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
