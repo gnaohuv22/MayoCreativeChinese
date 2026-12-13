@@ -260,7 +260,7 @@ test('worker requires the scheduler secret, validates model output and retries t
   assert.equal(modelCalls, 8);
   assert.deepEqual(completed.sort((a, b) => a.p_question_id.localeCompare(b.p_question_id))
     .map(row => [row.p_score, row.p_retry]), [
-    [8, false], [null, true], [null, true], [null, false], // đạt, 429, điểm vượt thang, ảnh ngoài bucket
+    [10, false], [null, true], [null, true], [null, false], // đạt, 429, điểm vượt thang, ảnh ngoài bucket
     [null, false], [null, true], [null, false], [null, false], [null, true], // từ chối, hết token, bị lọc, 400, JSON hỏng
   ]);
   assert.equal(hanCounts['我们见面。'], 4); // không tính dấu câu
@@ -286,7 +286,7 @@ test('words are grouped by the lowest HSK level of the exam version', () => {
 
 test('scores stay inside the chosen band, and Chinese feedback is graded again', async () => {
   const grade = (feedback, { band = 'B', percent = 70, rubric = null, errors = [], min = 0 } = {}) => gradeWrittenAnswer(
-    { hskLevel: 3, hskVersion: '2.0', question: { questionType: 'short_answer', content: '请介绍一下你的家人。' }, answer: '我爱我的家人。', rubric, maxScore: 10 },
+    { hskLevel: 2, hskVersion: '2.0', question: { questionType: 'essay', content: '请介绍一下你的家人。' }, answer: '我爱我的家人。', rubric, maxScore: 10 },
     { origin: 'https://example.test', model: 'gpt-6-luna', apiKey: 'fake-openai-key', fetcher: async () => Response.json({
       status: 'completed',
       output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({ errors, min_han_count: min, band, quality_percent: percent, feedback }) }] }],
@@ -325,7 +325,9 @@ test('fixed rules settle the bands the model is inconsistent about', async () =>
   assert.equal(await grade('天', 3, 'B', 'short_answer'), 10); // điền một chữ đúng
   assert.equal(await grade('夭', 3, 'F', 'short_answer'), 1); // điền sai thì không được đủ điểm
   assert.equal(await grade('我喜欢吃苹果。', 1, 'B', 'short_answer'), 10); // HSK 1
-  assert.equal(await grade('我喜欢吃苹果。', 3, 'B', 'short_answer'), 8);
+  assert.equal(await grade('我周末喜欢睡觉。', 3, 'B', 'short_answer'), 10); // câu ngắn đúng là đủ điểm
+  assert.equal(await grade('我觉得运动很好。', 5, 'C', 'short_answer'), 10);
+  assert.equal(await grade('因为下雨，所以我', 3, 'E', 'short_answer'), 4); // câu bỏ dở
   assert.equal(await grade('我爸爸是医生。我妈妈是老师。', 3, 'A'), 8); // chỉ ghép câu đơn
   assert.equal(await grade('虽然爸爸很忙，但是他很关心我，因为他爱我。', 3, 'A'), 9);
   assert.equal(await grade('我喜欢跑步。我每天都跑步。', 5, 'B'), 7); // đề HSK 5, từ HSK 1–3
