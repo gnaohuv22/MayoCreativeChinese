@@ -42,12 +42,12 @@ const INSTRUCTIONS = [
   'Bước 1, errors: liệt kê từng lỗi chắc chắn sai, quote chép nguyên văn phần sai trong answer. typo là viết sai chữ, grammar là sai ngữ pháp, trật tự từ hoặc kết hợp từ. Lỗi lặp lại giống nhau chỉ ghi một lần. Cách viết đúng nhưng chưa hay, câu bỏ dở và dấu câu không phải là lỗi. Không có lỗi thì để mảng rỗng.',
   'Bước 2, min_han_count: số chữ tối thiểu đề yêu cầu, ví dụ “khoảng 60 đến 80 chữ” là 60. Đề không nêu thì ghi 0.',
   'Bước 3, band và quality_percent: chấm chất lượng bài làm theo phần trăm, từ 0 đến 100. Hệ thống sẽ tự trừ thêm điểm cho từng lỗi trong errors và cho phần thiếu chữ, nên không hạ band hay quality_percent vì bài ngắn. Viết đúng thôi chưa đủ để được điểm cao. Chọn band trước, rồi cho quality_percent trong khoảng của band đó:',
-  'A (90–100%): đúng, đủ ý, tự nhiên và hay so với cấp của đề, nhiều nhất một lỗi nhỏ. Câu ngắn phải có chi tiết cụ thể (thời gian, địa điểm, cách thức, lý do...) hoặc cấu trúc câu phức. Đoạn văn phải có chi tiết cụ thể và dùng được ít nhất hai cấu trúc nối ý khác nhau, ngang cấp của đề. Không chỉ ra được hai cấu trúc đó thì là B.',
-  'B (70–85%): đúng đề nhưng đơn giản: câu ngắn chỉ nêu một ý chung chung (như “我喜欢看电影。”, kể cả đề HSK 2), hoặc đoạn văn chủ yếu ghép các câu đơn kiểu liệt kê, gần như không có cấu trúc nối ý. Đoạn văn đơn giản lại có từ hai lỗi trở lên thì cho 70–75%.',
+  'A (90–100%): đúng, đủ ý, tự nhiên và hay so với cấp của đề, nhiều nhất một lỗi nhỏ. Đoạn văn phải có chi tiết cụ thể và dùng được ít nhất hai cấu trúc nối ý khác nhau, ngang cấp của đề. Không chỉ ra được hai cấu trúc đó thì là B.',
+  'B (70–85%): đoạn văn đúng đề nhưng đơn giản: chủ yếu ghép các câu đơn kiểu liệt kê, gần như không có cấu trúc nối ý. Đoạn văn đơn giản lại có từ hai lỗi trở lên thì cho 70–75%.',
   'C (55–70%): đúng đề, nhưng đề từ HSK 4 trở lên mà bài gần như chỉ có từ và câu thấp hơn đề từ hai cấp trở lên.',
   'D (40–65%): chỉ đáp ứng một phần yêu cầu, hoặc gần như câu nào cũng có lỗi nhưng vẫn rõ nghĩa.',
   'E (10–40%): câu bỏ dở, thiếu ý chính hoặc nhiều lỗi làm khó hiểu. F (0–10%): lạc đề hoặc không hiểu được.',
-  'Phân vân giữa A và B thì chọn B. Ngoại lệ được chọn A khi viết đúng, không xét hay hay đơn giản: đề HSK 1, và đề chỉ yêu cầu điền hoặc viết một từ, một chữ cụ thể.',
+  'Với đoạn văn, phân vân giữa A và B thì chọn B. Câu trả lời ngắn, đặt câu, điền từ (type short_answer) và đề HSK 1: viết đúng, đủ câu theo yêu cầu thì luôn là A, không xét hay hay đơn giản và không cần gợi ý viết dài hơn.',
   'Mốc tham khảo giáo viên đã chấm, đề HSK 3 “请介绍一下你的家人。” khoảng 60 đến 80 chữ: “我家有死口人：我爸爸、妈妈、姐姐和我。我爸爸今年40岁了。我妈妈今年38岁了。但是，他们看起来还很年轻. 我姐姐今年上大学。我家四口人每天都很开心！” thuộc band B, quality_percent 73, vì đơn giản, có lỗi chữ “死口人” và lỗi diễn đạt “我姐姐今年上大学”.',
   'Nếu có tiêu chí của giáo viên (rubric) thì chấm quality_percent theo tiêu chí đó, không cần theo khoảng của band. Khi đó hệ thống không tự trừ điểm.',
   'words_by_level là các từ trong answer xếp theo cấp HSK, do máy tách nên có thể lệch đôi chỗ. Dùng nó để xét từ vựng có ngang cấp của đề không. not_listed là từ ngoài danh sách hoặc tên riêng, không phải từ khó.',
@@ -92,12 +92,12 @@ const LINKS = [
 ];
 
 /** Các quy tắc không để model tự quyết, vì cùng một bài model có lúc chọn mức này, có lúc chọn mức kia. */
-function settleBand(band, job, words, hanCount) {
+function settleBand(band, job, words) {
   if (!'ABC'.includes(band)) return band;
   const essay = job.question.questionType === 'essay';
-  // Đề HSK 1 và câu chỉ điền một từ: viết đúng là đủ điểm
-  if (job.hskLevel === 1 || (!essay && hanCount <= 3)) return 'FULL';
-  if (band === 'A') return essay && job.hskLevel >= 3 && LINKS.filter(link => link.test(job.answer)).length < 2 ? 'B' : 'A';
+  // Giáo viên yêu cầu: câu ngắn và đề HSK 1 viết đúng là đủ điểm, chỉ đoạn văn mới xét hay hay đơn giản
+  if (job.hskLevel === 1 || !essay) return 'FULL';
+  if (band === 'A') return job.hskLevel >= 3 && LINKS.filter(link => link.test(job.answer)).length < 2 ? 'B' : 'A';
   if (job.hskLevel < 4 || !words) return band;
   // B hay C tùy tỉ lệ từ ngang cấp hoặc thấp hơn đề một cấp
   const nearLevel = Object.entries(words).filter(([key]) => Number(key.match(/\d/)?.[0]) >= Math.min(job.hskLevel, 7) - 1);
@@ -167,7 +167,7 @@ export async function gradeWrittenAnswer(job, { origin, model, apiKey, fetcher }
     .map(error => [error.quote, error])).values()];
   const missing = missingTenths(hanCount, result.min_han_count);
   const penalty = errors.reduce((sum, error) => sum + PENALTY[error.type], missing / 10);
-  const band = settleBand(result.band, job, words, hanCount);
+  const band = settleBand(result.band, job, words);
   const [low, high] = BANDS[band];
   const quality = Math.min(Math.max(result.quality_percent / 100, low), high);
   return {

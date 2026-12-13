@@ -4,7 +4,7 @@ Dùng migration [036](../../src/app/features/classes/data/036-ai-exam-grading.sq
 
 ## Cách tính điểm câu viết
 
-Quy tắc nằm trong `server/openai-grading.mjs`. AI chọn mức chất lượng và liệt kê lỗi, server tính điểm.
+Quy tắc nằm trong `server/openai-grading.mjs`. AI chọn mức chất lượng và liệt kê lỗi, server tính điểm. Câu trả lời ngắn, đặt câu, điền từ và đề HSK 1: viết đúng là đủ điểm. Bảng dưới áp dụng cho đoạn văn, riêng ba dòng cuối áp dụng cho mọi câu.
 
 | Chất lượng bài làm so với cấp HSK của đề | Điểm gốc |
 |---|---|
@@ -15,7 +15,7 @@ Quy tắc nằm trong `server/openai-grading.mjs`. AI chọn mức chất lượ
 | Bỏ dở hoặc khó hiểu | 10–40% |
 | Lạc đề | 0–10% |
 
-Sau đó trừ theo tổng thang điểm: sai chữ 2% mỗi lỗi, sai ngữ pháp 4% mỗi lỗi, thiếu mỗi 10% số chữ trừ 10%. Viết dài hơn yêu cầu không bị trừ. Đề HSK 1 và câu chỉ điền một từ thì viết đúng là đủ điểm. Đoạn văn từ HSK 3 phải có ít nhất hai kiểu nối ý (虽然…但是, 因为…所以, 先…然后...) mới được từ 90%. Câu có tiêu chí chấm riêng của giáo viên thì theo tiêu chí đó, không trừ tự động.
+Sau đó trừ theo tổng thang điểm: sai chữ 2% mỗi lỗi, sai ngữ pháp 4% mỗi lỗi, thiếu mỗi 10% số chữ trừ 10%. Viết dài hơn yêu cầu không bị trừ. Đoạn văn từ HSK 3 phải có ít nhất hai kiểu nối ý (虽然…但是, 因为…所以, 先…然后...) mới được từ 90%. Câu có tiêu chí chấm riêng của giáo viên thì theo tiêu chí đó, không trừ tự động.
 
 Chấm thử bằng AI thật, không đụng tới database: `node scripts/ai/try-writing.mjs` (cần `OPENAI_API_KEY`).
 

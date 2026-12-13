@@ -1,0 +1,126 @@
+<div class="px-4 py-8 sm:px-6 lg:px-8">
+  <div class="mx-auto max-w-4xl space-y-6">
+    <a [routerLink]="['/admin/classes', classId()]" [queryParams]="{ tab: 'results' }"
+      class="inline-flex items-center gap-1 text-xs font-bold text-zinc-500 hover:text-brand-pink dark:text-zinc-400 dark:hover:text-brand-accent">
+      <app-icon name="arrow-left" size="xs" /> Kết quả của lớp
+    </a>
+
+    @if (loading()) {
+      <p class="text-sm text-zinc-500 dark:text-zinc-400" role="status">Đang tải bài làm…</p>
+    } @else if (loadFailed()) {
+      <div role="alert">
+        <p class="text-sm font-semibold text-zinc-600 dark:text-zinc-300">Chưa tải được bài làm.</p>
+        <button type="button" (click)="load()" class="mcc-btn mcc-btn-secondary mt-3">Thử lại</button>
+      </div>
+    } @else if (attempt(); as a) {
+      <header class="flex flex-wrap items-start justify-between gap-4 border-b border-brand-navy/10 pb-6 dark:border-white/10">
+        <div class="min-w-0">
+          <h1 class="font-display text-2xl font-black tracking-tight text-brand-navy sm:text-3xl dark:text-white">{{ a.studentName }}</h1>
+          <div class="mt-2 flex flex-wrap items-center gap-2">
+            <app-hsk-badge [level]="a.hskLevel" [version]="a.hskVersion" />
+            <p class="min-w-0 text-sm font-semibold text-brand-navy dark:text-brand-text-dark">{{ a.examTitle }}</p>
+          </div>
+          <p class="mt-2 text-xs text-zinc-600 dark:text-zinc-300">
+            Nộp lúc {{ formatDateTime(a.submittedAt) }}@if (a.timeSpentSeconds) { · Làm trong {{ duration(a.timeSpentSeconds) }} }
+          </p>
+        </div>
+        <div class="sm:text-right">
+          @if (a.gradingPending) {
+            <p class="text-2xl font-black text-brand-navy dark:text-white">Đang chấm</p>
+          } @else {
+            <p class="text-3xl font-black text-brand-navy tabular-nums dark:text-white">
+              {{ a.totalScoreEarned }}<span class="text-base font-bold text-zinc-500 dark:text-zinc-400">/{{ a.totalScoreMax }}</span>
+            </p>
+            @if (a.passingScore !== null) {
+              <p class="text-xs font-bold" [class]="a.isPassed ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'">
+                {{ a.isPassed ? 'Đạt' : 'Chưa đạt' }} · Điểm sàn {{ a.passingScore }}
+              </p>
+            }
+          }
+        </div>
+      </header>
+
+      @if (a.examChanged) {
+        <p role="note" class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+          Đề đã được sửa sau khi học viên nộp bài, nên kết quả từng câu bên dưới có thể không khớp. Tổng điểm vẫn là điểm lúc nộp.
+        </p>
+      }
+
+      @if (a.sectionResults.length > 1) {
+        <dl class="flex flex-wrap gap-x-8 gap-y-3">
+          @for (s of a.sectionResults; track $index) {
+            <div>
+              <dt class="text-xs text-zinc-600 dark:text-zinc-300">{{ s.title }}</dt>
+              <dd class="font-bold text-brand-navy tabular-nums dark:text-white">{{ s.gradingPending ? 'Đang chấm' : s.scoreEarned + '/' + s.maxScore }}</dd>
+            </div>
+          }
+        </dl>
+      }
+
+      <ol class="space-y-4">
+        @for (q of questions(); track q.questionId) {
+          <li class="mcc-card space-y-3 p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-sm font-bold text-brand-navy dark:text-white">
+                Câu {{ q.questionNum }} <span class="font-semibold text-zinc-500 dark:text-zinc-400">· {{ sectionLabels[q.sectionType] }}</span>
+              </h2>
+              <span class="mcc-chip" [class]="scoreClass(q)">{{ scoreLabel(q) }}</span>
+            </div>
+
+            @if (q.sharedText) {
+              <p class="whitespace-pre-line rounded-lg bg-brand-navy/5 p-3 text-sm text-brand-navy [overflow-wrap:anywhere] dark:bg-white/5 dark:text-brand-text-dark">{{ q.sharedText }}</p>
+            }
+            @if (q.sharedImage) {
+              <img [src]="q.sharedImage" alt="Tranh chung của phần thi" loading="lazy" class="max-h-72 max-w-full rounded-lg object-contain" />
+            }
+            @if (q.audioUrl) { <audio controls preload="none" [src]="q.audioUrl" class="h-9 w-full"></audio> }
+            @if (q.imageUrl) {
+              <img [src]="q.imageUrl" alt="Tranh của câu hỏi" loading="lazy" class="max-h-60 max-w-full rounded-lg object-contain" />
+            }
+            @if (q.content) {
+              <p class="whitespace-pre-line text-base text-brand-navy [overflow-wrap:anywhere] dark:text-white">{{ q.content }}</p>
+            }
+
+            @if (q.options?.length) {
+              <ul class="grid gap-2 sm:grid-cols-2">
+                @for (o of q.options; track o.label) {
+                  <li class="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm text-brand-navy dark:text-brand-text-dark" [class]="optionClass(q, o.label)">
+                    <span class="font-bold">{{ o.label }}</span>
+                    @if (o.image_url) { <img [src]="o.image_url" [alt]="'Phương án ' + o.label" loading="lazy" class="h-16 object-contain" /> }
+                    @if (o.content) { <span class="min-w-0 [overflow-wrap:anywhere]">{{ o.content }}</span> }
+                  </li>
+                }
+              </ul>
+            }
+
+            <dl class="grid gap-3 text-sm sm:grid-cols-2">
+              <div [class.sm:col-span-2]="isWriting(q)">
+                <dt class="text-xs text-zinc-600 dark:text-zinc-300">
+                  Bài làm@if (isWriting(q) && q.userAnswer) { · {{ countHanCharacters(q.userAnswer) }} chữ }
+                </dt>
+                <dd class="mt-0.5 whitespace-pre-wrap font-semibold text-brand-navy [overflow-wrap:anywhere] dark:text-white">{{ formatAnswer(q.userAnswer, q.questionType, q.content) || (isUnknown(q) ? 'Không tìm thấy câu trả lời cho câu hỏi này' : '(Để trống)') }}</dd>
+              </div>
+              @if (!q.aiEnabled && q.correctAnswer) {
+                <div [class.sm:col-span-2]="isWriting(q)">
+                  <dt class="text-xs text-zinc-600 dark:text-zinc-300">{{ q.questionType === 'essay' ? 'Đáp án tham khảo' : 'Đáp án đúng' }}</dt>
+                  <dd class="mt-0.5 whitespace-pre-wrap font-semibold text-emerald-700 [overflow-wrap:anywhere] dark:text-emerald-300">{{ formatAnswer(q.correctAnswer, q.questionType, q.content) }}</dd>
+                </div>
+              }
+              @if (q.feedback) {
+                <div class="sm:col-span-2">
+                  <dt class="text-xs text-zinc-600 dark:text-zinc-300">{{ q.gradingSource === 'teacher' ? 'Nhận xét của giáo viên' : 'Nhận xét của AI' }}</dt>
+                  <dd class="mt-0.5 whitespace-pre-wrap text-brand-navy [overflow-wrap:anywhere] dark:text-brand-text-dark">{{ q.feedback }}</dd>
+                </div>
+              }
+            </dl>
+            @if (q.reviewRequested && q.gradingSource === 'ai') {
+              <p class="text-sm font-semibold text-amber-800 dark:text-amber-200">Học viên đã yêu cầu chấm lại câu này.</p>
+            }
+          </li>
+        }
+      </ol>
+    } @else {
+      <p class="text-sm font-semibold text-zinc-600 dark:text-zinc-300">Không tìm thấy bài làm, hoặc bạn không phụ trách lớp này.</p>
+    }
+  </div>
+</div>

@@ -246,6 +246,7 @@
                       <th class="px-3 py-3 font-bold">Điểm</th>
                       <th class="px-3 py-3 font-bold">Đúng</th>
                       <th class="px-3 py-3 font-bold">Làm trong</th>
+                      <th class="px-3 py-3"><span class="sr-only">Chi tiết</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -263,9 +264,14 @@
                         </td>
                         <td class="px-3 py-3 whitespace-nowrap">{{ a.has_ai_grading ? '—' : a.correct_count + '/' + a.question_count }}</td>
                         <td class="px-3 py-3 text-xs whitespace-nowrap">{{ formatDuration(a.time_spent_secs) }}</td>
+                        <td class="px-3 py-3 text-right">
+                          <a [routerLink]="['/admin/classes', id(), 'attempts', a.id]"
+                            [attr.aria-label]="'Xem bài ' + (a.exam?.title ?? '') + ' của ' + (studentNames().get(a.student_id) ?? 'học viên')"
+                            class="inline-flex min-h-10 items-center whitespace-nowrap text-xs font-bold text-brand-pink hover:underline dark:text-brand-accent">Xem bài</a>
+                        </td>
                       </tr>
                     } @empty {
-                      <tr><td colspan="6" class="px-4 py-10 text-center text-sm text-zinc-500">Học viên chưa nộp bài nào.</td></tr>
+                      <tr><td colspan="7" class="px-4 py-10 text-center text-sm text-zinc-500">Học viên chưa nộp bài nào.</td></tr>
                     }
                   </tbody>
                 </table>
