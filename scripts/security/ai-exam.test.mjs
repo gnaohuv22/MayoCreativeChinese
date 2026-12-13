@@ -206,6 +206,7 @@ test('worker requires the scheduler secret, validates model output and retries t
   const job = { attemptId: uuid(1), questionId: uuid(2), lease: uuid(3), answer: '我们见面。', maxScore: 10,
     question: { imageUrl: asset, questionType: 'short_answer' }, hskLevel: 3 };
   const completed = [];
+  const hanCounts = {};
   let modelCalls = 0;
   const mockFetch = async (url, options) => {
     const body = JSON.parse(options.body);
@@ -229,7 +230,8 @@ test('worker requires the scheduler secret, validates model output and retries t
     assert.equal(options.headers.authorization, 'Bearer ' + env.OPENAI_API_KEY);
     assert.equal(JSON.stringify(body).includes(job.attemptId), false);
     modelCalls++;
-    const { answer } = JSON.parse(body.input[0].content[1].text);
+    const { answer, answer_han_count: hanCount } = JSON.parse(body.input[0].content[1].text);
+    hanCounts[answer] = hanCount;
     if (answer === '失败') return new Response(null, { status: 429 });
     if (answer === '坏请求') return new Response(null, { status: 400 });
     if (answer === '太长') return Response.json({ status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' }, output: [] });
@@ -251,5 +253,7 @@ test('worker requires the scheduler secret, validates model output and retries t
     [8, false], [null, true], [null, true], [null, false], // đạt, 429, điểm vượt thang, ảnh ngoài bucket
     [null, false], [null, true], [null, false], [null, false], [null, true], // từ chối, hết token, bị lọc, 400, JSON hỏng
   ]);
+  assert.equal(hanCounts['我们见面。'], 4); // không tính dấu câu
+  assert.equal(hanCounts['坏JSON'], 1);
   assert.ok(completed.every(row => row.p_model === 'gpt-6-luna'));
 });
