@@ -73,7 +73,8 @@ export class ClassDetailComponent {
   protected readonly collections = VOCAB_COLLECTION_KEYS.map(k => ({ key: k, label: VOCAB_COLLECTIONS[k].shortLabel }));
   protected readonly vocabLabel = vocabSuggestionLabel;
 
-  readonly tab = signal<Tab>('students');
+  /** Quay lại từ trang bài làm thì mở đúng tab Kết quả. */
+  readonly tab = signal<Tab>(inject(ActivatedRoute).snapshot.queryParamMap.get('tab') === 'results' ? 'results' : 'students');
   readonly cls = signal<SchoolClass | null>(null);
   readonly loading = signal(true);
   readonly notFound = signal(false);

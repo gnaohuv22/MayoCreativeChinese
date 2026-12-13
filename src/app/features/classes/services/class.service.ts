@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { getSupabase, sessionError, writeErrorMessage } from '../../../services/supabase.client';
 import type {
+  AttemptDetail,
   ClassAnnouncement,
   ClassInput,
   ClassOption,
@@ -284,6 +285,13 @@ export class ClassService {
       .order('submitted_at', { ascending: false });
     if (error) console.error('Attempts query failed:', error);
     return (data ?? []) as unknown as ExamAttempt[];
+  }
+
+  /** data = null: không có bài này hoặc không phụ trách lớp. */
+  async attemptDetail(attemptId: string): Promise<{ data: AttemptDetail | null; error: boolean }> {
+    const { data, error } = await this.supabase.rpc('class_attempt_detail', { p_attempt_id: attemptId });
+    if (error) console.error('class_attempt_detail failed:', error);
+    return { data: (data ?? null) as AttemptDetail | null, error: !!error };
   }
 
   async vocabProgress(classId: string): Promise<StudentVocabProgress[]> {

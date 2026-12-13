@@ -1,4 +1,5 @@
 import type { AccessModule, ContentVisibility } from '../../../components/shared/visibility/content-visibility';
+import type { ExamSubmission, QuestionGradeResult } from '../../exams/models/exam.model';
 import type { HskVersion, VocabCollection } from '../../flashcards/models/vocab-card.model';
 
 /** Bảng public.classes (migration 019) */
@@ -189,6 +190,20 @@ export interface ExamAttempt {
   time_spent_secs: number | null;
   submitted_at: string;
   exam?: { title: string; hsk_level: number; hsk_version: HskVersion } | null;
+}
+
+/** Một câu trong bài đã nộp, kèm phần dùng chung của nhóm câu. */
+export type AttemptQuestion = QuestionGradeResult & { instructions?: string | null; stimulus?: string | null };
+
+/** class_attempt_detail() (migration 040) */
+export interface AttemptDetail extends Omit<ExamSubmission, 'accuracyPercentage' | 'totalScoreEarned' | 'passingScore' | 'questionResults'> {
+  classId: string | null;
+  studentName: string | null;
+  totalScoreEarned: number | null;
+  passingScore: number | null;
+  /** Đề bị sửa sau khi nộp: kết quả từng câu có thể lệch với tổng điểm. */
+  examChanged: boolean;
+  questionResults: AttemptQuestion[];
 }
 
 /** my_learning_summary() (migration 027) */

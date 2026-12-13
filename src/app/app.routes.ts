@@ -163,6 +163,13 @@ export const routes: Routes = [
           import('./features/classes/pages/class-detail/class-detail').then(m => m.ClassDetailComponent),
       },
       {
+        path: 'classes/:id/attempts/:attemptId',
+        title: 'Bài làm',
+        canActivate: [permissionGuard('class.manage')],
+        loadComponent: () =>
+          import('./features/classes/pages/attempt-detail/attempt-detail').then(m => m.AttemptDetailComponent),
+      },
+      {
         path: 'students',
         canActivate: [permissionGuard('student.manage')],
         loadComponent: () =>
