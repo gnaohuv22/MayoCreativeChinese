@@ -309,9 +309,9 @@ test('worker grades recordings from weighted sub-scores and purges expired files
     if (current.questionId === uuid(5)) return new Response(null, { status: 500 });
     const args = current.question.questionType === 'spoken_translation' ? { meaning: 90, delivery: 50 }
       : { content: 80, pronunciation_tones: current.questionId === uuid(6) ? 140 : 60, fluency: 70 };
-    assert.deepEqual(body.tools[0].function.parameters.required, [...Object.keys(args), 'feedback']);
+    assert.deepEqual(body.tools[0].function.parameters.required, ['heard_pinyin', ...Object.keys(args), 'feedback']);
     return Response.json({ choices: [{ finish_reason: 'stop', message: { tool_calls: [{ type: 'function',
-      function: { name: 'submit_grade', arguments: JSON.stringify({ ...args, feedback: 'Cần rõ thanh 3.' }) } }] } }] });
+      function: { name: 'submit_grade', arguments: JSON.stringify({ heard_pinyin: 'wǒ jiā', ...args, feedback: 'Cần rõ thanh 3.' }) } }] } }] });
   };
   const handler = createExamGradingHandler(env, mockFetch);
   const call = body => handler(new Request('https://app.test/api/exam-grading', {

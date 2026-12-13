@@ -78,6 +78,8 @@ Mỗi lượt xóa tối đa 200 file. Thời hạn lưu nằm trong hàm `expir
 
 `node scripts/ai/try-grading.mjs` (cần `OPENAI_API_KEY`) tạo các bài nói mẫu bằng giọng máy với lỗi biết trước, rồi chấm bằng đúng code của worker. Script không đụng tới database. Bản ghi và báo cáo nằm trong `docs/grading-test`. Chạy lại mỗi khi đổi tiêu chí, prompt hoặc model. Script dùng model giọng đọc `gpt-4o-mini-tts`, OpenAI ngừng hỗ trợ ngày 06/01/2027.
 
+Kết quả ngày 13/12/2026 với `gpt-audio-1.5`: điểm hai lượt chấm lệch nhau dưới 1 điểm trên thang 10. Model nhận ra bài sai thanh nhiều, nhưng vẫn bỏ sót một số âm, và hay sửa sai thanh của từ đã đọc đúng. Vì vậy nhận xét không nêu lỗi của từng âm, và điểm phát âm chỉ để tham khảo.
+
 ## Bật cho đề đầu tiên
 
 1. Xác nhận worker trả thành công trên staging. Mỗi lượt worker đọc tối đa 8 câu đang chờ. Các câu lỗi tạm thời được thử lại, sau đó chuyển vào **Chấm bài** nếu hết lượt.
