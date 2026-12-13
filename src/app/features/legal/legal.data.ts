@@ -64,7 +64,6 @@ export const LEGAL_DOCS: Record<LegalDocKey, LegalDoc> = {
           'Khi bạn tạo tài khoản: họ tên, email, số điện thoại và mật khẩu (mật khẩu chỉ được lưu dưới dạng mã hóa một chiều, MCC không đọc được).',
           'Khi bạn đăng nhập bằng Google: họ tên, địa chỉ email và ảnh đại diện do Google cung cấp. MCC không nhận được mật khẩu Google của bạn.',
           'Khi bạn học: tiến độ flashcard, kết quả và bài làm các đề thi thử, lớp học bạn tham gia.',
-          'Khi bạn làm câu nói trong đề thi thử: bản ghi âm giọng nói do bạn chủ động ghi và nộp, cùng bản chép lời của bản ghi đó. MCC chỉ dùng để chấm bài, không dùng để nhận dạng bạn.',
           'Dữ liệu kỹ thuật: địa chỉ IP (dùng để giới hạn số lần đăng ký, đăng nhập và chống spam); dữ liệu lưu trên trình duyệt của bạn như ngôn ngữ, giao diện sáng/tối, phiên đăng nhập và tiến độ học khi chưa đăng nhập.',
           'Kiểm tra chống bot: biểu mẫu đăng ký dùng Cloudflare Turnstile, dịch vụ này xử lý một số thông tin kỹ thuật của trình duyệt để phân biệt người thật với chương trình tự động.',
           'MCC không thu thập dữ liệu cá nhân nhạy cảm (như tình trạng sức khỏe, tôn giáo, tài chính, sinh trắc học).',
@@ -75,7 +74,7 @@ export const LEGAL_DOCS: Record<LegalDocKey, LegalDoc> = {
         items: [
           'Tạo và quản lý tài khoản, cho phép bạn đăng nhập và khôi phục mật khẩu.',
           'Lưu tiến độ học và kết quả bài thi để bạn học tiếp trên mọi thiết bị; giáo viên của lớp xem kết quả để hướng dẫn học viên.',
-          'Chấm câu tự luận và câu nói trong đề thi thử bằng AI. Điểm và nhận xét của AI chỉ để tham khảo, bạn có thể yêu cầu giáo viên chấm lại.',
+          'Chấm câu tự luận trong đề thi thử bằng AI. Điểm và nhận xét của AI chỉ để tham khảo, bạn có thể yêu cầu giáo viên chấm lại.',
           'Liên hệ tư vấn, xếp lớp, thông báo về lớp học và khóa học bạn đã đăng ký.',
           'Bảo đảm an toàn hệ thống: chống spam, chống truy cập trái phép.',
           'MCC không bán dữ liệu cá nhân và không dùng dữ liệu của bạn cho quảng cáo của bên thứ ba.',
@@ -90,7 +89,7 @@ export const LEGAL_DOCS: Record<LegalDocKey, LegalDoc> = {
           'Supabase – cơ sở dữ liệu và đăng nhập (máy chủ đặt tại Singapore).',
           'Vercel – lưu trữ và phân phối trang web.',
           'Cloudflare – kiểm tra chống bot (Turnstile).',
-          'OpenAI – chấm câu tự luận và câu nói bằng AI. MCC chỉ gửi câu hỏi, tiêu chí chấm và bài làm (gồm bản ghi âm với câu nói), không gửi kèm họ tên, email hay thông tin tài khoản của bạn.',
+          'OpenAI – chấm câu tự luận bằng AI. MCC chỉ gửi câu hỏi, tiêu chí chấm và bài làm, không gửi kèm họ tên, email hay thông tin tài khoản của bạn.',
           'Google – đăng nhập bằng Google, Google Sheets (lưu phiếu đăng ký tư vấn), Gmail (gửi thư xác nhận và khôi phục mật khẩu).',
         ],
         closing: [
@@ -101,7 +100,6 @@ export const LEGAL_DOCS: Record<LegalDocKey, LegalDoc> = {
         heading: '5. Thời gian lưu trữ',
         items: [
           'Dữ liệu tài khoản, tiến độ học và kết quả bài thi: lưu đến khi bạn yêu cầu xóa tài khoản hoặc tài khoản bị xóa theo Điều khoản sử dụng.',
-          'Bản ghi âm câu nói: tự động xóa sau 90 ngày. Bản ghi không được nộp: tự động xóa sau 7 ngày. Bản chép lời, điểm và nhận xét được lưu cùng kết quả bài thi.',
           'Phiếu đăng ký tư vấn, học thử: tối đa 24 tháng kể từ ngày đăng ký, trừ khi bạn trở thành học viên.',
           'Địa chỉ IP dùng để chống spam: tự động xóa sau 1 ngày.',
           'Dữ liệu lưu trên trình duyệt: do bạn kiểm soát, có thể xóa bất cứ lúc nào trong cài đặt trình duyệt.',

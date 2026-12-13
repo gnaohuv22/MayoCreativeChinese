@@ -2,13 +2,11 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ExamGradingService, type ExamReview } from '../../services/exam-grading.service';
-import { SpeakingGradeComponent } from '../../components/speaking-grade/speaking-grade';
-import { isSpokenType } from '../../models/exam.model';
 import { ToastService } from '../../../../services/toast.service';
 
 @Component({
   selector: 'app-exam-grading',
-  imports: [DatePipe, FormsModule, SpeakingGradeComponent],
+  imports: [DatePipe, FormsModule],
   templateUrl: './exam-grading.html',
   styleUrl: './exam-grading.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -16,7 +14,6 @@ import { ToastService } from '../../../../services/toast.service';
 export class ExamGradingComponent {
   private readonly grading = inject(ExamGradingService);
   private readonly toast = inject(ToastService);
-  readonly isSpokenType = isSpokenType;
   readonly items = signal<ExamReview[]>([]);
   readonly active = signal<ExamReview | null>(null);
   readonly loading = signal(true);

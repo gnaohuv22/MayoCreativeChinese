@@ -19,11 +19,9 @@ import { ThemeService } from '../../../../services/theme.service';
 import { AuthService } from '../../../../services/auth.service';
 import { ToastService } from '../../../../services/toast.service';
 import { StudentService } from '../../../classes/services/student.service';
-import { LOCAL_RECORDING, hasPartStimulus, isSpokenType, partOptionLabels } from '../../models/exam.model';
+import { hasPartStimulus, partOptionLabels } from '../../models/exam.model';
 import { parseOrderingTokens, type OrderingToken } from '../../models/exam-ordering';
 import { OrderingAnswerComponent } from '../../components/ordering-answer/ordering-answer';
-import { VoiceRecorderComponent } from '../../components/voice-recorder/voice-recorder';
-import { RecordingSession } from '../../services/recording-session';
 import type { Exam, ExamSection, ExamQuestion, UserAnswers } from '../../models/exam.model';
 import { AppIconComponent } from '../../../../components/shared/icon/app-icon';
 import { UNLOCK_CONTACT_URL, contentAccess } from '../../../../components/shared/visibility/content-visibility';
@@ -33,8 +31,7 @@ import { ThemeToggleComponent } from '../../../../components/shared/theme-toggle
 @Component({
   selector: 'app-exam-take',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, AppIconComponent, HskBadgeComponent, ThemeToggleComponent, OrderingAnswerComponent, VoiceRecorderComponent],
-  providers: [RecordingSession],
+  imports: [CommonModule, FormsModule, RouterLink, AppIconComponent, HskBadgeComponent, ThemeToggleComponent, OrderingAnswerComponent],
   templateUrl: './exam-take.html',
   styleUrl: './exam-take.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,7 +39,6 @@ import { ThemeToggleComponent } from '../../../../components/shared/theme-toggle
 export class ExamTakeComponent implements OnInit, OnDestroy {
   readonly hasPartStimulus = hasPartStimulus;
   readonly partOptionLabels = partOptionLabels;
-  readonly isSpokenType = isSpokenType;
 
   /** Câu trắc nghiệm có phương án dạng ảnh (hiển thị lưới 3 cột) */
   hasOptionImages(q: ExamQuestion): boolean {
@@ -55,7 +51,6 @@ export class ExamTakeComponent implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly studentService = inject(StudentService);
   private readonly toast = inject(ToastService);
-  private readonly recordings = inject(RecordingSession);
   private readonly cdr = inject(ChangeDetectorRef);
   protected readonly theme = inject(ThemeService);
 
@@ -157,22 +152,6 @@ export class ExamTakeComponent implements OnInit, OnDestroy {
     if (!ex?.sections || ex.sections.length === 0) return null;
     return ex.sections[this.activeSectionIndex()] || ex.sections[0];
   });
-
-  constructor() {
-    this.recordings.connect({
-      newPath: questionId => this.newRecordingPath(questionId),
-      answer: questionId => this.answers()[questionId] ?? '',
-      setAnswer: (questionId, answer) => this.selectAnswer(questionId, answer),
-    });
-  }
-
-  /** Bản ghi của học viên nằm trong thư mục riêng của lượt làm bài (khớp kiểm tra ở migration 039) */
-  private newRecordingPath(questionId: string): string | null {
-    const userId = this.auth.userId();
-    if (!this.auth.isLearner() || !userId) return null;
-    this.aiSubmissionToken ??= crypto.randomUUID();
-    return `${userId}/${this.aiSubmissionToken}/${questionId}-${crypto.randomUUID().slice(0, 8)}.mp3`;
-  }
 
   ngOnInit() {
     const id = this.route.snapshot.paramMap.get('id');
@@ -383,10 +362,7 @@ export class ExamTakeComponent implements OnInit, OnDestroy {
 
   /** Rời phần Nghe thì thẻ audio bị huỷ (tiếng dừng) — cập nhật nút phát ngay, không chờ sự kiện pause */
   private leaveSectionAudio(nextIndex: number) {
-    if (nextIndex === this.activeSectionIndex()) return;
-    this.isAudioPlaying.set(false);
-    // Rời phần Nói khi đang ghi: dừng và giữ lại bản ghi
-    this.recordings.stop();
+    if (nextIndex !== this.activeSectionIndex()) this.isAudioPlaying.set(false);
   }
 
   // Audio Player Controls
@@ -464,17 +440,6 @@ export class ExamTakeComponent implements OnInit, OnDestroy {
     this.stopTimer();
 
     const timeSpent = Math.max(0, this.initialDurationSeconds() - this.timeRemainingSeconds());
-    // Dừng bản đang ghi và chờ các bản ghi tải lên xong
-    const unsaved = await this.recordings.settle();
-    if (unsaved.length) {
-      this.isSubmitting.set(false);
-      this.saveDraft();
-      if (!force) this.startTimer();
-      this.closeSubmitModal();
-      this.toast.error('Có bản ghi âm chưa tải lên được. Kiểm tra kết nối mạng rồi nộp lại.', 'Chưa nộp được bài');
-      this.cdr.markForCheck();
-      return;
-    }
     // Persist server-graded answers before the answer-key RPC becomes available.
     if (this.auth.isLearner()) {
       const hasAi = (ex.sections ?? []).some(s => s.parts?.some(p => p.questions?.some(q => q.ai_grading)));
@@ -547,10 +512,7 @@ export class ExamTakeComponent implements OnInit, OnDestroy {
       if (!str) return;
       const draft = JSON.parse(str);
       this.aiSubmissionToken = draft.aiSubmissionToken;
-      // Bản ghi xem thử chỉ nằm trên máy nên không còn sau khi tải lại trang
-      if (draft.answers) {
-        this.answers.set(Object.fromEntries(Object.entries(draft.answers as UserAnswers).filter(([, v]) => v !== LOCAL_RECORDING)));
-      }
+      if (draft.answers) this.answers.set(draft.answers);
       if (draft.flagged) this.flaggedQuestionIds.set(new Set(draft.flagged));
 
       let remaining = this.initialDurationSeconds();

@@ -1,8 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
 import { DEFAULT_GRADING_MODEL, gradeWrittenAnswer } from '../server/openai-grading.mjs';
-import {
-  DEFAULT_AUDIO_MODEL, DEFAULT_TRANSCRIBE_MODEL, gradeSpokenAnswer, purgeRecordings,
-} from '../server/openai-speaking.mjs';
 
 const DEFAULT_SUPABASE_URL = 'https://animyjihwiyqsxvikxxg.supabase.co';
 
@@ -25,8 +22,6 @@ export function createExamGradingHandler(env = process.env, fetcher = fetch) {
     }
     const origin = new URL(env.SUPABASE_URL || DEFAULT_SUPABASE_URL).origin;
     const model = env.OPENAI_GRADING_MODEL || DEFAULT_GRADING_MODEL;
-    const audioModel = env.OPENAI_AUDIO_MODEL || DEFAULT_AUDIO_MODEL;
-    const transcribeModel = env.OPENAI_TRANSCRIBE_MODEL || DEFAULT_TRANSCRIBE_MODEL;
     const rpc = async (name, args) => {
       const response = await fetcher(`${origin}/rest/v1/rpc/${name}`, {
         method: 'POST',
@@ -44,58 +39,35 @@ export function createExamGradingHandler(env = process.env, fetcher = fetch) {
       return response;
     };
 
-    // Lịch chạy hằng ngày gửi { "task": "purge_recordings" }; lịch chấm gửi {}.
-    const { task } = await request.json().catch(() => ({})) ?? {};
-    if (task === 'purge_recordings') {
-      try {
-        return Response.json({ purged: await purgeRecordings({ origin, dbKey, fetcher, rpc }) });
-      } catch {
-        return Response.json({ error: 'purge_failed' }, { status: 503 });
-      }
-    }
-
-    const claim = async args => (await rpc('claim_ai_exam_grades', args)).json();
-    const gradeJob = async (job, jobModel, grade) => {
-      let result;
-      try {
-        result = await grade(job);
-      } catch {
-        result = { score: null, retry: true };
-      }
-      const args = {
-        p_attempt_id: job.attemptId,
-        p_question_id: job.questionId,
-        p_lease: job.lease,
-        p_score: result.score,
-        p_feedback: result.feedback ?? null,
-        p_model: jobModel,
-        p_retry: result.retry,
-      };
-      if (job.audioPath) Object.assign(args, { p_transcript: result.transcript ?? null, p_sub_scores: result.subScores ?? null });
-      await rpc('complete_ai_exam_grade', args);
-      return result.score !== null;
-    };
-    // Hai hàng đợi độc lập: lỗi ở hàng đợi ghi âm không chặn câu chữ và ngược lại.
-    const runQueue = async (args, jobModel, grade) => {
-      const jobs = await claim(args);
-      return Promise.allSettled(jobs.map(job => gradeJob(job, jobModel, grade)));
-    };
-    const queues = await Promise.allSettled([
-      runQueue({ p_limit: 8 }, model, job => gradeWrittenAnswer(job, { origin, model, apiKey, fetcher })),
-      runQueue({ p_limit: 3, p_kind: 'audio' }, audioModel,
-        job => gradeSpokenAnswer(job, { origin, dbKey, audioModel, transcribeModel, apiKey, fetcher })),
-    ]);
-    if (queues.every(queue => queue.status === 'rejected')) {
+    try {
+      const jobs = await (await rpc('claim_ai_exam_grades', { p_limit: 8 })).json();
+      const results = await Promise.allSettled(jobs.map(async job => {
+        let result;
+        try {
+          result = await gradeWrittenAnswer(job, { origin, model, apiKey, fetcher });
+        } catch {
+          result = { score: null, retry: true };
+        }
+        await rpc('complete_ai_exam_grade', {
+          p_attempt_id: job.attemptId,
+          p_question_id: job.questionId,
+          p_lease: job.lease,
+          p_score: result.score,
+          p_feedback: result.feedback ?? null,
+          p_model: model,
+          p_retry: result.retry,
+        });
+        return result.score !== null;
+      }));
+      const errors = results.filter(item => item.status === 'rejected').length;
+      return Response.json({
+        claimed: jobs.length,
+        scored: results.filter(item => item.value === true).length,
+        errors,
+      }, { status: errors ? 503 : 200 });
+    } catch {
       return Response.json({ error: 'grading_queue_unavailable' }, { status: 503 });
     }
-    const results = queues.flatMap(queue => queue.value ?? []);
-    const errors = results.filter(item => item.status === 'rejected').length
-      + queues.filter(queue => queue.status === 'rejected').length;
-    return Response.json({
-      claimed: results.length,
-      scored: results.filter(item => item.value === true).length,
-      errors,
-    }, { status: errors ? 503 : 200 });
   };
 }
 

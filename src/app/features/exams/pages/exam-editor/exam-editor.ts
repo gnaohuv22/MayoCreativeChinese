@@ -11,7 +11,7 @@ import type {
   QuestionType,
   SectionType
 } from '../../models/exam.model';
-import { DEFAULT_RECORD_SECS, QUESTION_TYPE_LABELS, hasPartStimulus, isSpokenType, partOptionLabels, renumberQuestions, suggestExamTitle } from '../../models/exam.model';
+import { QUESTION_TYPE_LABELS, hasPartStimulus, partOptionLabels, renumberQuestions, suggestExamTitle } from '../../models/exam.model';
 import { QuestionEditorComponent } from '../../components/question-editor/question-editor';
 import { AudioUploaderComponent } from '../../components/audio-uploader/audio-uploader';
 import { ImageUploaderComponent } from '../../components/image-uploader/image-uploader';
@@ -48,8 +48,7 @@ export class ExamEditorComponent implements OnInit {
 
   questionTypeLabels = QUESTION_TYPE_LABELS;
   readonly hasPartStimulus = hasPartStimulus;
-  private readonly spokenTypeKeys: QuestionType[] = ['spoken_response', 'spoken_translation'];
-  private readonly questionTypeKeys: QuestionType[] = [
+  questionTypeKeys: QuestionType[] = [
     'single_choice',
     'true_false',
     'fill_blank',
@@ -58,11 +57,6 @@ export class ExamEditorComponent implements OnInit {
     'short_answer',
     'essay'
   ];
-
-  /** Câu nói chỉ nằm trong phần thi Nói, và phần thi Nói chỉ có câu nói */
-  questionTypesFor(sec: ExamSection): QuestionType[] {
-    return sec.section_type === 'speaking' ? this.spokenTypeKeys : this.questionTypeKeys;
-  }
 
   exam: Exam = {
     title: '',
@@ -168,7 +162,7 @@ export class ExamEditorComponent implements OnInit {
     if (!sec.parts) sec.parts = [];
     sec.parts.push({
       title: `Part ${sec.parts.length + 1}`,
-      question_type: this.questionTypesFor(sec)[0],
+      question_type: 'single_choice',
       sort_order: sec.parts.length + 1,
       questions: []
     });
@@ -184,15 +178,12 @@ export class ExamEditorComponent implements OnInit {
     if (!part.questions) part.questions = [];
     const isSingleChoice = part.question_type === 'single_choice';
     const isMatching = part.question_type === 'matching';
-    const isSpoken = isSpokenType(part.question_type);
 
     part.questions.push({
       question_num: 0, // gán lại bởi renumberQuestions theo vị trí trong đề
       content: '',
       correct_answer: isSingleChoice || isMatching ? 'A' : '',
-      ai_grading: isSpoken || undefined,
-      record_max_secs: isSpoken ? DEFAULT_RECORD_SECS : undefined,
-      score: isSpoken ? 10 : 2.5,
+      score: 2.5,
       sort_order: part.questions.length + 1,
       options: isSingleChoice ? [
         { label: 'A', content: '', sort_order: 1 },
@@ -222,7 +213,7 @@ export class ExamEditorComponent implements OnInit {
         (s.parts ?? []).map(p => [p.question_type, p.instructions, p.example_text, p.stimulus_text, p.stimulus_image_url,
           p.stimulus_audio_url, p.option_labels, (p.questions ?? []).map(q => [
             q.content, q.audio_url, q.image_url, q.correct_answer, q.score, !!q.ai_grading,
-            q.ai_grading ? q.ai_rubric?.trim() || null : null, q.record_max_secs ?? null,
+            q.ai_grading ? q.ai_rubric?.trim() || null : null,
             (q.options ?? []).map(o => [o.label, o.content, o.image_url]),
           ])])]),
     ]);
@@ -238,15 +229,6 @@ export class ExamEditorComponent implements OnInit {
         for (const q of p.questions ?? []) {
           questionNum++;
           const key = (q.correct_answer ?? '').trim();
-          const isSpoken = isSpokenType(p.question_type);
-          if (isSpoken || s.section_type === 'speaking') {
-            const hasPrompt = !!(q.content?.trim() || q.image_url || p.stimulus_image_url || p.stimulus_text?.trim());
-            const valid = isSpoken && s.section_type === 'speaking' && Number(q.score) > 0 && hasPrompt &&
-              (p.question_type !== 'spoken_translation' || !!key);
-            if (valid) ai++;
-            else missing.push(questionNum);
-            continue;
-          }
           const alternatives = key.toLowerCase().split(/[/|,]|hoặc/).map(a => a.trim()).filter(Boolean);
           const labels = p.question_type === 'matching' ? partOptionLabels(p) : (q.options ?? []).map(o => o.label);
           const validKey =
@@ -261,7 +243,7 @@ export class ExamEditorComponent implements OnInit {
                 );
           const validAi = ['short_answer', 'essay'].includes(p.question_type) &&
             !!(q.content?.trim() || q.image_url || p.stimulus_image_url || p.stimulus_text?.trim() || p.instructions?.trim());
-          if (!(Number(q.score) > 0) || (q.ai_grading ? !validAi : !validKey)) {
+          if (s.section_type === 'speaking' || !(Number(q.score) > 0) || (q.ai_grading ? !validAi : !validKey)) {
             missing.push(questionNum);
           } else if (q.ai_grading) {
             ai++;

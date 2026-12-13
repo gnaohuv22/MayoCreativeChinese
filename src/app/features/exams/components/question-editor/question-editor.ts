@@ -2,7 +2,6 @@ import { Component, ChangeDetectionStrategy, input, output } from '@angular/core
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import type { ExamQuestion, QuestionType } from '../../models/exam.model';
-import { DEFAULT_RECORD_SECS, RECORD_SECS_OPTIONS, formatRecordSecs, isSpokenType } from '../../models/exam.model';
 import { orderingAlternatives, parseOrderingTokens, type OrderingToken } from '../../models/exam-ordering';
 import { OrderingAnswerComponent } from '../ordering-answer/ordering-answer';
 import { AudioUploaderComponent } from '../audio-uploader/audio-uploader';
@@ -18,11 +17,6 @@ import { AppIconComponent } from '../../../../components/shared/icon/app-icon';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuestionEditorComponent {
-  readonly isSpokenType = isSpokenType;
-  readonly formatRecordSecs = formatRecordSecs;
-  readonly recordSecsOptions = RECORD_SECS_OPTIONS;
-  readonly defaultRecordSecs = DEFAULT_RECORD_SECS;
-
   question = input.required<ExamQuestion>();
   /** Số câu theo vị trí trong đề (truyền riêng để OnPush cập nhật khi đánh số lại) */
   questionNum = input.required<number>();

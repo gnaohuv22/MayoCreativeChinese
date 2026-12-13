@@ -17,9 +17,7 @@ export type QuestionType =
   | 'ordering'
   | 'matching'
   | 'short_answer'
-  | 'essay'
-  | 'spoken_response'
-  | 'spoken_translation';
+  | 'essay';
 
 /** Thông tin lựa chọn cho câu hỏi trắc nghiệm hoặc nối cặp */
 export interface ExamOption {
@@ -42,7 +40,6 @@ export interface ExamQuestion {
   correct_answer: string;   // Đáp án đúng (vd: 'A', 'true', 'false', từ điền...)
   ai_grading?: boolean;
   ai_rubric?: string | null;
-  record_max_secs?: number | null; // Thời lượng ghi âm tối đa (câu nói)
   explanation?: string | null;     // Lời giải thích / dịch nghĩa
   score: number;            // Điểm số cho câu hỏi này
   sort_order: number;
@@ -149,37 +146,8 @@ export const QUESTION_TYPE_LABELS: Record<QuestionType, { label: string; icon: I
     label: 'Viết đoạn văn',
     icon: 'chat-bubble',
     description: 'Viết một đoạn văn ngắn dựa theo các từ khóa / hình ảnh'
-  },
-  spoken_response: {
-    label: 'Trả lời bằng lời nói',
-    icon: 'microphone',
-    description: 'Học viên ghi âm câu trả lời tiếng Trung'
-  },
-  spoken_translation: {
-    label: 'Dịch nói Việt → Trung',
-    icon: 'microphone',
-    description: 'Học viên đọc câu tiếng Việt và ghi âm bản dịch tiếng Trung'
   }
 };
-
-export const DEFAULT_RECORD_SECS = 120;
-/** Các mức thời lượng ghi âm cho người soạn đề (giây) */
-export const RECORD_SECS_OPTIONS = [30, 60, 90, 120, 180, 300];
-
-/** Câu trả lời của người xem thử (không phải học viên): bản ghi chỉ nằm trên máy, không tải lên */
-export const LOCAL_RECORDING = 'local';
-
-/** Dạng câu trả lời bằng ghi âm — chỉ dùng trong phần thi Nói, luôn do AI chấm */
-export function isSpokenType(type: QuestionType): boolean {
-  return type === 'spoken_response' || type === 'spoken_translation';
-}
-
-/** "90" → "1 phút 30 giây" */
-export function formatRecordSecs(secs: number): string {
-  const mins = Math.floor(secs / 60);
-  const rest = secs % 60;
-  return [mins && `${mins} phút`, rest && `${rest} giây`].filter(Boolean).join(' ');
-}
 
 export const DEFAULT_OPTION_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
@@ -239,21 +207,12 @@ export function formatAnswer(value: string | null | undefined, questionType: Que
     if (value === 'true') return 'Đúng (对)';
     if (value === 'false') return 'Sai (错)';
   }
-  if (isSpokenType(questionType) && value === LOCAL_RECORDING) return 'Đã ghi âm';
   if (questionType === 'ordering') return orderingSentence(value, parseOrderingTokens(content));
   return value;
 }
 
 /** Danh sách câu trả lời của thí sinh: key là question_id, value là chuỗi đáp án */
 export type UserAnswers = Record<string, string>;
-
-/** Điểm một tiêu chí nói (thang 100) kèm trọng số lúc chấm */
-export interface SpeakingSubScore {
-  key: string;
-  label: string;
-  weight: number;
-  score: number;
-}
 
 /** Kết quả chấm chi tiết từng câu hỏi */
 export interface QuestionGradeResult {
@@ -276,9 +235,6 @@ export interface QuestionGradeResult {
   feedback?: string | null;
   reviewRequested?: boolean;
   partImageUrl?: string | null;
-  /** Bản ghi âm trong bucket riêng tư; null khi không trả lời hoặc đã hết hạn lưu trữ */
-  recordingPath?: string | null;
-  subScores?: SpeakingSubScore[] | null;
 }
 
 /** Kết quả điểm số từng Phần thi (Nghe, Đọc, Viết) */

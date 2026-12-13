@@ -167,8 +167,6 @@
                     <app-icon name="audio" size="xs" customClass="text-indigo-500" />
                   } @else if (sec.sectionType === 'reading') {
                     <app-icon name="book-open" size="xs" customClass="text-emerald-500" />
-                  } @else if (sec.sectionType === 'speaking') {
-                    <app-icon name="microphone" size="xs" customClass="text-brand-pink" />
                   } @else {
                     <app-icon name="pencil" size="xs" customClass="text-amber-500" />
                   }
@@ -367,14 +365,10 @@
                 </div>
               }
 
-              @if (isSpokenType(q.questionType) && attemptId() && !isUnanswered(q)) {
-                <app-speaking-grade [recordingPath]="q.recordingPath" [subScores]="q.gradingSource === 'ai' ? q.subScores : null" />
-              }
-
               <!-- User Answer vs Correct Answer Box -->
               <div class="p-4 rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-100 dark:border-white/5 flex flex-wrap items-center gap-6 text-xs">
                 <div>
-                  <span class="text-zinc-500 dark:text-zinc-400 block mb-0.5">{{ isSpokenType(q.questionType) && attemptId() && !isUnanswered(q) ? 'Lời nói AI nghe được:' : 'Câu trả lời của bạn:' }}</span>
+                  <span class="text-zinc-500 dark:text-zinc-400 block mb-0.5">Câu trả lời của bạn:</span>
                   <span
                     [class.text-emerald-600]="q.isCorrect"
                     [class.dark:text-emerald-400]="q.isCorrect"
@@ -384,7 +378,7 @@
                     [class.dark:text-zinc-400]="!q.userAnswer"
                     class="font-extrabold text-sm whitespace-pre-wrap [overflow-wrap:anywhere]"
                   >
-                    {{ formatAnswer(q.userAnswer, q.questionType, q.content) || (isUnanswered(q) ? '(Để trống)' : '(Chưa có)') }}
+                    {{ formatAnswer(q.userAnswer, q.questionType, q.content) || '(Để trống)' }}
                   </span>
                 </div>
 

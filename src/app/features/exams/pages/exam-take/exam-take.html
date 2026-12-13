@@ -114,8 +114,6 @@
                     <app-icon name="audio" size="sm" customClass="text-indigo-500" />
                   } @else if (sec.section_type === 'reading') {
                     <app-icon name="book-open" size="sm" customClass="text-emerald-500" />
-                  } @else if (sec.section_type === 'speaking') {
-                    <app-icon name="microphone" size="sm" customClass="text-brand-pink" />
                   } @else {
                     <app-icon name="pencil" size="sm" customClass="text-amber-500" />
                   }
@@ -287,14 +285,12 @@
         @if (currentSection(); as sec) {
           <!-- Section Banner -->
           <div class="p-5 rounded-3xl bg-white dark:bg-brand-dark border border-zinc-200 dark:border-white/10 shadow-sm space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <div class="flex items-center justify-between">
               <h2 class="text-lg font-extrabold text-brand-navy dark:text-white flex items-center gap-2">
                 @if (sec.section_type === 'listening') {
                   <app-icon name="audio" size="md" customClass="text-indigo-500" />
                 } @else if (sec.section_type === 'reading') {
                   <app-icon name="book-open" size="md" customClass="text-emerald-500" />
-                } @else if (sec.section_type === 'speaking') {
-                  <app-icon name="microphone" size="md" customClass="text-brand-pink" />
                 } @else {
                   <app-icon name="pencil" size="md" customClass="text-amber-500" />
                 }
@@ -587,17 +583,7 @@
                       }
                     }
 
-                    <!-- 5. SPOKEN: ghi âm câu trả lời -->
-                    @else if (isSpokenType(part.question_type)) {
-                      <app-voice-recorder
-                        [questionId]="q.id || ''"
-                        [answer]="answers()[q.id || ''] || ''"
-                        [maxSecs]="q.record_max_secs"
-                        [disabled]="isSubmitting()"
-                      />
-                    }
-
-                    <!-- 6. SHORT ANSWER / ESSAY -->
+                    <!-- 5. SHORT ANSWER / ESSAY -->
                     @else {
                       <div class="space-y-1.5">
                         <label class="block text-xs font-semibold text-zinc-500 dark:text-zinc-400">
@@ -646,8 +632,6 @@
                       <app-icon name="audio" size="sm" />
                     } @else if (sec.section_type === 'reading') {
                       <app-icon name="book-open" size="sm" />
-                    } @else if (sec.section_type === 'speaking') {
-                      <app-icon name="microphone" size="sm" />
                     } @else {
                       <app-icon name="pencil" size="sm" />
                     }

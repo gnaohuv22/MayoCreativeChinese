@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createExamGradingHandler } from '../../api/exam-grading.mjs';
-import { SPEAKING_CRITERIA } from '../../server/speaking-criteria.mjs';
 import { applyAiGradingMigrations, createExamDb, uuid } from './exam-db.mjs';
 
 test('036 exam confirmation, mixed grading, failure fallback and reviewer permissions', async () => {
@@ -210,7 +209,7 @@ test('worker requires the scheduler secret, validates model output and retries t
   let modelCalls = 0;
   const mockFetch = async (url, options) => {
     const body = JSON.parse(options.body);
-    if (url.endsWith('/claim_ai_exam_grades')) return Response.json(body.p_kind === 'audio' ? [] : [
+    if (url.endsWith('/claim_ai_exam_grades')) return Response.json([
       job, { ...job, questionId: uuid(4), answer: '失败' }, { ...job, questionId: uuid(5), answer: '非法分数' },
       { ...job, questionId: uuid(6), question: { ...job.question, imageUrl: 'https://elsewhere.test/image.webp' } },
       { ...job, questionId: uuid(7), answer: '拒绝' }, { ...job, questionId: uuid(8), answer: '太长' },
@@ -253,90 +252,4 @@ test('worker requires the scheduler secret, validates model output and retries t
     [null, false], [null, true], [null, false], [null, false], [null, true], // từ chối, hết token, bị lọc, 400, JSON hỏng
   ]);
   assert.ok(completed.every(row => row.p_model === 'gpt-6-luna'));
-});
-
-test('worker grades recordings from weighted sub-scores and purges expired files', async () => {
-  const env = {
-    EXAM_GRADING_CRON_SECRET: 'fake-cron-secret-available-only-in-test',
-    SUPABASE_URL: 'https://example.test',
-    SUPABASE_SERVICE_ROLE_KEY: 'fake-service-key',
-    SUPABASE_PROXY_SECRET: 'fake-proxy-secret',
-    OPENAI_API_KEY: 'fake-openai-key',
-  };
-  const recording = n => `${uuid(1)}/${uuid(2)}/${uuid(n)}-0a1b2c3d.mp3`;
-  const spoken = (n, type = 'spoken_response', extra = {}) => ({ attemptId: uuid(90), questionId: uuid(n), lease: uuid(n + 50),
-    answer: '', audioPath: recording(n), maxScore: 10, hskLevel: 4, reference: '今天天气很好。',
-    question: { questionType: type, content: 'Giới thiệu 你的家人 <b>' }, ...extra });
-  const jobs = [spoken(1), spoken(2, 'spoken_translation'), spoken(3), spoken(4), spoken(5), spoken(6),
-    spoken(7, 'spoken_response', { audioPath: '../exam-assets/x.mp3' })];
-  const completed = {};
-  const deleted = [];
-  const rpcCalls = [];
-  let current;
-  const mockFetch = async (url, options = {}) => {
-    const rpcName = url.split('/rest/v1/rpc/')[1];
-    if (rpcName) {
-      const body = JSON.parse(options.body);
-      rpcCalls.push(rpcName);
-      if (rpcName === 'claim_ai_exam_grades') return Response.json(body.p_kind === 'audio' ? [current] : []);
-      if (rpcName === 'expired_exam_recordings') return Response.json([recording(8)]);
-      if (rpcName === 'complete_ai_exam_grade') completed[body.p_question_id] = body;
-      return rpcName === 'forget_deleted_exam_recordings' ? Response.json(1) : new Response(null, { status: 204 });
-    }
-    if (options.method === 'DELETE') {
-      deleted.push(url, ...JSON.parse(options.body).prefixes);
-      return Response.json([]);
-    }
-    if (url.startsWith('https://example.test/storage/')) {
-      assert.equal(url, 'https://example.test/storage/v1/object/exam-recordings/' + current.audioPath);
-      assert.equal(options.headers.authorization, 'Bearer ' + env.SUPABASE_SERVICE_ROLE_KEY);
-      return current.questionId === uuid(3) ? new Response(null, { status: 404 }) : new Response(new Uint8Array([1, 2, 3]));
-    }
-    assert.equal(options.headers.authorization, 'Bearer ' + env.OPENAI_API_KEY);
-    if (url === 'https://api.openai.com/v1/audio/transcriptions') {
-      assert.equal(options.body.get('model'), 'gpt-transcribe');
-      assert.deepEqual(options.body.getAll('languages[]'), ['zh-cn', 'vi']);
-      assert.deepEqual(options.body.getAll('keywords[]'), ['你的家人']); // không có từ của bản dịch mẫu
-      assert.equal(options.body.get('file').name, 'answer.mp3');
-      return Response.json({ text: current.questionId === uuid(4) ? ' ' : '嗯，我家有三口人' });
-    }
-    assert.equal(url, 'https://api.openai.com/v1/chat/completions');
-    const body = JSON.parse(options.body);
-    assert.equal(body.model, 'gpt-audio-1.5');
-    assert.equal(body.store, false);
-    assert.deepEqual(body.messages[1].content[1].input_audio, { data: 'AQID', format: 'mp3' });
-    assert.equal(options.body.includes(uuid(1)) || options.body.includes(uuid(90)), false); // không gửi mã học viên
-    if (current.questionId === uuid(5)) return new Response(null, { status: 500 });
-    const args = current.question.questionType === 'spoken_translation' ? { meaning: 90, delivery: 50 }
-      : { content: 80, pronunciation_tones: current.questionId === uuid(6) ? 140 : 60, fluency: 70 };
-    assert.deepEqual(body.tools[0].function.parameters.required, ['heard_pinyin', ...Object.keys(args), 'feedback']);
-    return Response.json({ choices: [{ finish_reason: 'stop', message: { tool_calls: [{ type: 'function',
-      function: { name: 'submit_grade', arguments: JSON.stringify({ heard_pinyin: 'wǒ jiā', ...args, feedback: 'Cần rõ thanh 3.' }) } }] } }] });
-  };
-  const handler = createExamGradingHandler(env, mockFetch);
-  const call = body => handler(new Request('https://app.test/api/exam-grading', {
-    method: 'POST', headers: { authorization: 'Bearer ' + env.EXAM_GRADING_CRON_SECRET }, body: JSON.stringify(body),
-  }));
-  for (current of jobs) assert.equal((await call({})).status, 200);
-  const outcome = n => [completed[uuid(n)].p_score, completed[uuid(n)].p_retry, completed[uuid(n)].p_transcript];
-  assert.deepEqual(outcome(1), [7.05, false, '嗯，我家有三口人']); // 80×40 + 60×35 + 70×25
-  assert.deepEqual(outcome(2), [7.8, false, '嗯，我家有三口人']); // 90×70 + 50×30
-  assert.deepEqual(completed[uuid(2)].p_sub_scores.map(s => [s.key, s.weight, s.score]), [['meaning', 70, 90], ['delivery', 30, 50]]);
-  assert.equal(completed[uuid(1)].p_model, 'gpt-audio-1.5');
-  assert.deepEqual(outcome(3), [null, false, null]); // mất file
-  assert.deepEqual(outcome(4), [null, false, null]); // không có lời nói
-  assert.deepEqual(outcome(5), [null, true, '嗯，我家有三口人']); // lỗi tạm thời, giữ bản chép lời
-  assert.deepEqual(outcome(6), [null, true, '嗯，我家有三口人']); // điểm ngoài thang
-  assert.deepEqual(outcome(7), [null, false, null]); // đường dẫn lạ
-
-  rpcCalls.length = 0;
-  assert.deepEqual(await (await call({ task: 'purge_recordings' })).json(), { purged: 1 });
-  assert.deepEqual(deleted, ['https://example.test/storage/v1/object/exam-recordings', recording(8)]);
-  assert.deepEqual(rpcCalls, ['expired_exam_recordings', 'forget_deleted_exam_recordings']);
-});
-
-test('speaking criteria weights add up to 100', () => {
-  for (const criteria of Object.values(SPEAKING_CRITERIA)) {
-    assert.equal(criteria.reduce((sum, item) => sum + item.weight, 0), 100);
-  }
 });

@@ -24,7 +24,7 @@ const EXAM_COLUMNS = 'id, title, hsk_level, hsk_version, duration_mins, total_sc
 const SECTION_COLUMNS = 'id, exam_id, section_type, title, sort_order, max_score, instructions, audio_url';
 const PART_COLUMNS = 'id, section_id, title, question_type, instructions, sort_order, example_text, stimulus_text, stimulus_image_url, stimulus_audio_url, option_labels';
 /** Cột học viên (anon) được đọc — đáp án lấy riêng qua get_exam_answers (migration 011) */
-const QUESTION_PUBLIC_COLUMNS = 'id, part_id, question_num, content, audio_url, image_url, score, sort_order, ai_grading, record_max_secs';
+const QUESTION_PUBLIC_COLUMNS = 'id, part_id, question_num, content, audio_url, image_url, score, sort_order, ai_grading';
 const OPTION_COLUMNS = 'id, question_id, label, content, image_url, sort_order';
 
 /** Cache phía học viên (đề đã xuất bản, không kèm đáp án); ghi bất kỳ → xoá cache */

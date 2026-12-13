@@ -193,7 +193,7 @@
         </div>
 
         <!-- Nút thêm phần thi -->
-        <div class="flex flex-wrap justify-end gap-2">
+        <div class="flex gap-2">
           <button
             type="button"
             (click)="addSection('listening')"
@@ -218,14 +218,6 @@
             <app-icon name="pencil" size="xs" />
             <span>+ Viết</span>
           </button>
-          <button
-            type="button"
-            (click)="addSection('speaking')"
-            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 transition-all cursor-pointer"
-          >
-            <app-icon name="microphone" size="xs" />
-            <span>+ Nói</span>
-          </button>
         </div>
       </div>
 
@@ -243,7 +235,7 @@
                 } @else if (sec.section_type === 'writing') {
                   <app-icon name="pencil" size="sm" />
                 } @else {
-                  <app-icon name="microphone" size="sm" />
+                  <app-icon name="chat-bubble" size="sm" />
                 }
               </div>
               <input
@@ -330,7 +322,7 @@
                       [(ngModel)]="part.question_type"
                       class="text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-white dark:bg-brand-dark border border-zinc-200 dark:border-white/10 text-brand-navy dark:text-white focus:outline-none focus:border-brand-pink"
                     >
-                      @for (key of questionTypesFor(sec); track key) {
+                      @for (key of questionTypeKeys; track key) {
                         <option [value]="key">
                           {{ questionTypeLabels[key].label }}
                         </option>

@@ -44,12 +44,8 @@
             <img [src]="item.question.imageUrl" alt="Tranh của câu hỏi" class="my-2 max-h-60 max-w-full rounded-lg object-contain" />
           }
           @if (item.question.content) { <p class="review-copy py-2 text-sm font-semibold">{{ item.question.content }}</p> }
-          @if (isSpokenType(item.question.questionType)) {
-            <app-speaking-grade class="my-2" [recordingPath]="item.recordingPath" [subScores]="item.subScores" />
-          }
           <dl class="space-y-3 py-3 text-sm">
-            <div><dt class="font-bold">{{ isSpokenType(item.question.questionType) ? 'Lời nói AI nghe được' : 'Bài làm' }}</dt><dd class="review-copy">{{ item.answer || '(Chưa có)' }}</dd></div>
-            @if (item.reference) { <div><dt class="font-bold">Bài mẫu</dt><dd class="review-copy">{{ item.reference }}</dd></div> }
+            <div><dt class="font-bold">Bài làm</dt><dd class="review-copy">{{ item.answer }}</dd></div>
             <div><dt class="font-bold">Lý do cần chấm</dt><dd class="review-copy">{{ item.reason }}</dd></div>
             @if (item.rubric) { <div><dt class="font-bold">Tiêu chí bổ sung</dt><dd class="review-copy">{{ item.rubric }}</dd></div> }
             @if (item.score !== null) { <div><dt class="font-bold">AI chấm {{ item.score }}/{{ item.maxScore }} điểm</dt><dd class="review-copy">{{ item.feedback }}</dd><dd class="mt-1 text-xs">Điểm AI chỉ để tham khảo và có thể sai. Điểm bạn lưu là kết quả chính thức.</dd></div> }
