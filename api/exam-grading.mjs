@@ -39,15 +39,36 @@ export function createExamGradingHandler(env = process.env, fetcher = fetch) {
       return response;
     };
 
+    // Phiên bản HSK của đề (2.0 / 3.0) quyết định danh sách từ vựng. Không đọc được thì vẫn chấm, chỉ thiếu cấp của từ.
+    const hskVersions = async jobs => {
+      const ids = [...new Set(jobs.map(job => job.attemptId))];
+      if (!ids.length) return new Map();
+      try {
+        const query = new URLSearchParams({ select: 'id,version:grading_snapshot->>hskVersion', id: `in.(${ids})` });
+        const response = await fetcher(`${origin}/rest/v1/exam_attempts?${query}`, {
+          redirect: 'error',
+          signal: AbortSignal.timeout(8_000),
+          headers: { apikey: dbKey, authorization: `Bearer ${dbKey}`, 'x-mcc-proxy': proxySecret },
+        });
+        if (!response.ok) throw new Error('HSK version lookup failed');
+        return new Map((await response.json()).map(row => [row.id, row.version]));
+      } catch {
+        console.error('Không đọc được phiên bản HSK của đề.');
+        return new Map();
+      }
+    };
+
     try {
       const jobs = await (await rpc('claim_ai_exam_grades', { p_limit: 8 })).json();
+      const versions = await hskVersions(jobs);
       const results = await Promise.allSettled(jobs.map(async job => {
         let result;
         try {
-          result = await gradeWrittenAnswer(job, { origin, model, apiKey, fetcher });
+          result = await gradeWrittenAnswer({ ...job, hskVersion: versions.get(job.attemptId) }, { origin, model, apiKey, fetcher });
         } catch {
-          result = { score: null, retry: true };
+          result = { score: null, retry: true, reason: 'exception' };
         }
+        if (result.score === null) console.error(`Chưa chấm được một câu viết: ${result.reason}`);
         await rpc('complete_ai_exam_grade', {
           p_attempt_id: job.attemptId,
           p_question_id: job.questionId,

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createExamGradingHandler } from '../../api/exam-grading.mjs';
+import { gradeWrittenAnswer } from '../../server/openai-grading.mjs';
+import { wordsByHskLevel } from '../../server/hsk-words.mjs';
 import { applyAiGradingMigrations, createExamDb, uuid } from './exam-db.mjs';
 
 test('036 exam confirmation, mixed grading, failure fallback and reviewer permissions', async () => {
@@ -208,7 +210,14 @@ test('worker requires the scheduler secret, validates model output and retries t
   const completed = [];
   const hanCounts = {};
   let modelCalls = 0;
+  const sentWords = {};
+  let versionLookup = () => Response.json([{ id: job.attemptId, version: '2.0' }]);
   const mockFetch = async (url, options) => {
+    if (url.startsWith('https://example.test/rest/v1/exam_attempts?')) {
+      assert.equal(new URL(url).searchParams.get('id'), `in.(${job.attemptId})`);
+      assert.equal(options.headers['x-mcc-proxy'], env.SUPABASE_PROXY_SECRET);
+      return versionLookup();
+    }
     const body = JSON.parse(options.body);
     if (url.endsWith('/claim_ai_exam_grades')) return Response.json([
       job, { ...job, questionId: uuid(4), answer: '失败' }, { ...job, questionId: uuid(5), answer: '非法分数' },
@@ -230,14 +239,15 @@ test('worker requires the scheduler secret, validates model output and retries t
     assert.equal(options.headers.authorization, 'Bearer ' + env.OPENAI_API_KEY);
     assert.equal(JSON.stringify(body).includes(job.attemptId), false);
     modelCalls++;
-    const { answer, answer_han_count: hanCount } = JSON.parse(body.input[0].content[1].text);
+    const { answer, answer_han_count: hanCount, words_by_level: words } = JSON.parse(body.input[0].content[1].text);
     hanCounts[answer] = hanCount;
+    sentWords[answer] = words;
     if (answer === '失败') return new Response(null, { status: 429 });
     if (answer === '坏请求') return new Response(null, { status: 400 });
     if (answer === '太长') return Response.json({ status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' }, output: [] });
     if (answer === '过滤') return Response.json({ status: 'incomplete', incomplete_details: { reason: 'content_filter' }, output: [] });
     const part = answer === '拒绝' ? { type: 'refusal', refusal: 'No' } : { type: 'output_text',
-      text: answer === '坏JSON' ? '{' : JSON.stringify({ score: answer === '非法分数' ? 11 : 8, feedback: 'Dùng từ đúng.' }) };
+      text: answer === '坏JSON' ? '{' : JSON.stringify({ errors: [], min_han_count: 0, band: 'B', quality_percent: answer === '非法分数' ? 110 : 80, feedback: 'Câu trả lời đúng.' }) };
     return Response.json({ status: 'completed', output: [{ type: 'reasoning', summary: [] }, { type: 'message', content: [part] }] });
   };
   const handler = createExamGradingHandler(env, mockFetch);
@@ -256,4 +266,68 @@ test('worker requires the scheduler secret, validates model output and retries t
   assert.equal(hanCounts['我们见面。'], 4); // không tính dấu câu
   assert.equal(hanCounts['坏JSON'], 1);
   assert.ok(completed.every(row => row.p_model === 'gpt-6-luna'));
+  assert.deepEqual(sentWords['我们见面。'], { 'HSK 1': ['我们'], 'HSK 3': ['见面'] });
+
+  // Không đọc được phiên bản HSK thì vẫn chấm, chỉ thiếu cấp của từ
+  versionLookup = () => new Response(null, { status: 500 });
+  const fallback = await handler(new Request('https://app.test/api/exam-grading', {
+    method: 'POST', headers: { authorization: 'Bearer ' + env.EXAM_GRADING_CRON_SECRET },
+  }));
+  assert.equal((await fallback.json()).scored, 1);
+  assert.equal(sentWords['我们见面。'], null);
+});
+
+test('words are grouped by the lowest HSK level of the exam version', () => {
+  assert.deepEqual(wordsByHskLevel('我坚持学习，阮文英也坚持！', '3.0')['HSK 3'], ['坚持']);
+  assert.deepEqual(wordsByHskLevel('我坚持。', '2.0'), { 'HSK 1': ['我'], 'HSK 4': ['坚持'] });
+  assert.deepEqual(wordsByHskLevel('Không có chữ Hán', '2.0'), {});
+  assert.equal(wordsByHskLevel('我', undefined), null);
+});
+
+test('scores stay inside the chosen band, and Chinese feedback is graded again', async () => {
+  const grade = (feedback, { band = 'B', percent = 70, rubric = null, errors = [], min = 0 } = {}) => gradeWrittenAnswer(
+    { hskLevel: 3, hskVersion: '2.0', question: { questionType: 'short_answer', content: '请介绍一下你的家人。' }, answer: '我爱我的家人。', rubric, maxScore: 10 },
+    { origin: 'https://example.test', model: 'gpt-6-luna', apiKey: 'fake-openai-key', fetcher: async () => Response.json({
+      status: 'completed',
+      output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({ errors, min_han_count: min, band, quality_percent: percent, feedback }) }] }],
+    }) },
+  );
+  assert.deepEqual(await grade('内容切题，表达自然。'), { score: null, retry: true, reason: 'chinese_feedback' });
+  assert.equal((await grade('Bài viết 内容切题，结构清楚，词汇比较丰富。')).score, null);
+  assert.equal((await grade('Đúng: 天.')).score, 7);
+  assert.equal((await grade('Nên viết “我很爱我的家人” cho tự nhiên.')).score, 7);
+  assert.equal((await grade('Bài viết đúng.', { band: 'B', percent: 100 })).score, 8.5);
+  assert.equal((await grade('Bài viết hay.', { band: 'A', percent: 80 })).score, 9);
+  assert.equal((await grade('Bài viết đúng.', { band: 'B', percent: 100, rubric: 'Đúng ngữ pháp là đủ điểm.' })).score, 10);
+  // Mức trừ của giáo viên: sai chữ 2%, sai ngữ pháp 4%, thiếu mỗi 10% số chữ trừ 10%. Lỗi bịa hoặc lặp không tính.
+  const errors = [{ type: 'typo', quote: '家人' }, { type: 'grammar', quote: '我爱' }, { type: 'grammar', quote: '我爱' }, { type: 'grammar', quote: '不存在' }];
+  assert.equal((await grade('Bài viết đúng.', { percent: 80, errors })).score, 7.4);
+  assert.equal((await grade('Bài viết đúng.', { percent: 80, errors, rubric: 'Đúng ý là đủ điểm.' })).score, 8);
+  for (const [min, score] of [[6, 8], [7, 7], [8, 6], [10, 4], [60, 0]]) { // bài làm có 6 chữ Hán
+    assert.equal((await grade('Bài viết đúng.', { percent: 80, min })).score, score);
+  }
+  for (const invalid of [{ band: 'Z' }, { percent: 101 }]) {
+    const result = await grade('Bài viết đúng.', invalid);
+    assert.deepEqual([result.score, result.retry], [null, true]);
+    assert.match(result.reason, /^invalid_result/);
+  }
+});
+
+test('fixed rules settle the bands the model is inconsistent about', async () => {
+  const grade = async (answer, level, band, questionType = 'essay') => (await gradeWrittenAnswer(
+    { hskLevel: level, hskVersion: '2.0', question: { questionType, content: '题目' }, answer, maxScore: 10 },
+    { origin: 'https://example.test', model: 'gpt-6-luna', apiKey: 'fake-openai-key', fetcher: async () => Response.json({
+      status: 'completed',
+      output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(
+        { errors: [], min_han_count: 0, band, quality_percent: 80, feedback: 'Bài viết đúng.' }) }] }],
+    }) },
+  )).score;
+  assert.equal(await grade('天', 3, 'B', 'short_answer'), 10); // điền một chữ đúng
+  assert.equal(await grade('夭', 3, 'F', 'short_answer'), 1); // điền sai thì không được đủ điểm
+  assert.equal(await grade('我喜欢吃苹果。', 1, 'B', 'short_answer'), 10); // HSK 1
+  assert.equal(await grade('我喜欢吃苹果。', 3, 'B', 'short_answer'), 8);
+  assert.equal(await grade('我爸爸是医生。我妈妈是老师。', 3, 'A'), 8); // chỉ ghép câu đơn
+  assert.equal(await grade('虽然爸爸很忙，但是他很关心我，因为他爱我。', 3, 'A'), 9);
+  assert.equal(await grade('我喜欢跑步。我每天都跑步。', 5, 'B'), 7); // đề HSK 5, từ HSK 1–3
+  assert.equal(await grade('锻炼能缓解压力，改善睡眠。', 5, 'C'), 8); // có từ HSK 4–5 nên không bị xếp dưới cấp
 });

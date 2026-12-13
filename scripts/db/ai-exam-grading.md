@@ -2,6 +2,23 @@
 
 Dùng migration [036](../../src/app/features/classes/data/036-ai-exam-grading.sql). Migration [039](../../src/app/features/exams/data/039-speaking-grading.sql) (câu nói) đã chạy trên database chung từ 13/12/2026 nhưng chưa có tính năng nào dùng tới. Mỗi migration chạy trong một transaction. Kiểm thử trước trên database staging riêng. Chạy `npm run test:security`, `npm test -- --watch=false` và `npm run build` trước khi triển khai.
 
+## Cách tính điểm câu viết
+
+Quy tắc nằm trong `server/openai-grading.mjs`. AI chọn mức chất lượng và liệt kê lỗi, server tính điểm.
+
+| Chất lượng bài làm so với cấp HSK của đề | Điểm gốc |
+|---|---|
+| Đúng, tự nhiên, có chi tiết và cấu trúc ngang cấp của đề | 90–100% |
+| Đúng nhưng đơn giản | 70–85% |
+| Đúng nhưng từ và câu thấp hơn đề từ hai cấp (đề từ HSK 4) | 55–70% |
+| Chỉ đáp ứng một phần, hoặc gần như câu nào cũng có lỗi | 40–65% |
+| Bỏ dở hoặc khó hiểu | 10–40% |
+| Lạc đề | 0–10% |
+
+Sau đó trừ theo tổng thang điểm: sai chữ 2% mỗi lỗi, sai ngữ pháp 4% mỗi lỗi, thiếu mỗi 10% số chữ trừ 10%. Viết dài hơn yêu cầu không bị trừ. Đề HSK 1 và câu chỉ điền một từ thì viết đúng là đủ điểm. Đoạn văn từ HSK 3 phải có ít nhất hai kiểu nối ý (虽然…但是, 因为…所以, 先…然后...) mới được từ 90%. Câu có tiêu chí chấm riêng của giáo viên thì theo tiêu chí đó, không trừ tự động.
+
+Chấm thử bằng AI thật, không đụng tới database: `node scripts/ai/try-writing.mjs` (cần `OPENAI_API_KEY`).
+
 ## Cấu hình server
 
 | Biến Vercel | Giá trị |
