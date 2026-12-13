@@ -33,7 +33,7 @@ type FilterType = 'all' | 'correct' | 'incorrect' | 'unanswered';
 export class ExamResultComponent implements OnInit, OnDestroy {
   readonly sectionLabels = SECTION_TYPE_LABELS;
   readonly formatAnswer = formatAnswer;
-  readonly aiTooltip = 'Kết quả này do AI chấm và có thể mắc lỗi, vui lòng kiểm tra và chọn "Yêu cầu chấm lại" nếu phát hiện sai sót.';
+  readonly aiTooltip = 'Điểm do AI chấm chỉ để tham khảo và có thể sai. Chọn "Yêu cầu chấm lại" để giáo viên xem lại câu này.';
   readonly tooltipQuestion = signal<string | null>(null);
   readonly reviewQuestion = signal<string | null>(null);
   readonly reviewReason = signal('');
@@ -59,6 +59,7 @@ export class ExamResultComponent implements OnInit, OnDestroy {
   isLoading = signal<boolean>(true);
   currentFilter = signal<FilterType>('all');
   readonly objectiveCount = computed(() => this.submission()?.questionResults.filter(q => !q.aiEnabled).length ?? 0);
+  readonly hasAiGrades = computed(() => this.submission()?.questionResults.some(q => q.gradingSource === 'ai') ?? false);
 
   // Computed: Lọc câu hỏi theo trạng thái
   filteredQuestions = computed(() => {

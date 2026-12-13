@@ -1,49 +1,16 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { PGlite } from '@electric-sql/pglite';
 import { createExamGradingHandler } from '../../api/exam-grading.mjs';
-
-const read = path => readFileSync(path, 'utf8');
-const uuid = n => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+import { applyAiGradingMigrations, createExamDb, uuid } from './exam-db.mjs';
 
 test('036 exam confirmation, mixed grading, failure fallback and reviewer permissions', async () => {
-  const db = new PGlite();
-  const sql = (query, args = []) => db.query(query, args).then(r => r.rows);
-  const rpc = (name, args) =>
-    sql(`select public.${name}(${args.map((_, i) => '$' + (i + 1)).join(',')}) as value`, args)
-      .then(rows => rows.map(row => row.value));
-  const setActor = async (role, id, staff = false) => {
-    await db.exec(`reset role; set test.uid='${id}'; set test.staff='${staff}'; set role ${role}`);
-  };
   const editor = uuid(1);
   const student = uuid(2);
   const other = uuid(3);
   const token = uuid(4);
+  const { db, sql, rpc, setActor } = await createExamDb({ students: [student, other] });
   const worker = () => setActor('service_role', '');
   try {
-    await db.exec(read('scripts/security/exam-fixture.sql'));
-    await db.exec(read('src/app/features/exams/data/001-exam-schema.sql').replace(/CREATE EXTENSION[^;]*;/i, ''));
-    await db.exec(read('src/app/features/exams/data/006-exam-part-stimulus.sql'));
-    const classes = read('src/app/features/classes/data/019-classes-students.sql');
-    await db.exec(classes.slice(classes.indexOf('create table if not exists public.exam_attempts ('),
-      classes.indexOf('create index if not exists idx_exam_attempts_student')));
-    const content = read('src/app/features/admin/data/017-content-visibility.sql');
-    await db.exec(content.slice(content.indexOf('create or replace function public.save_full_exam('),
-      content.indexOf('-- Nhãn tiếng Việt')));
-    await db.exec(`
-      alter table exams add column visibility text default 'private';
-      create role service_role;
-      create function public.check_rest_proxy() returns void language sql as 'select null::void';
-      create table public.permissions(id text primary key, label text, description text, grp text, sort_order int);
-      create table public.roles(id text primary key, label text, description text, sort_order int);
-      create table public.role_permissions(role_id text, permission text, primary key(role_id,permission));
-      insert into public.roles(id) values ('admin');
-      grant select, update on exams to authenticated;
-      grant select on exam_questions, exam_attempts to authenticated;
-      insert into student_profiles(user_id) values ('${student}'), ('${other}');
-    `);
-    await db.exec(read('src/app/features/classes/data/035-exam-integrity.sql'));
     await setActor('authenticated', editor, true);
     const [objectiveExam] = await rpc('save_full_exam', [{
       title: 'Existing objective exam', hsk_level: 3, visibility: 'public', total_score: 100, passing_score: 60,
@@ -52,11 +19,7 @@ test('036 exam confirmation, mixed grading, failure fallback and reviewer permis
           questions: [{ question_num: 1, content: 'Nhập chữ', score: 10, correct_answer: '天' }] }] }],
     }]);
     await db.exec('reset role');
-    await db.exec('begin');
-    await db.exec(read('src/app/features/classes/data/036-ai-exam-grading.sql'));
-    await db.exec('commit');
-    await db.exec(read('src/app/features/classes/data/037-legacy-exams-without-ai-confirmation.sql'));
-    await db.exec(read('src/app/features/classes/data/038-writing-without-ai.sql'));
+    await applyAiGradingMigrations(db);
     const [objectiveQuestion] = await sql('select id from exam_questions');
     await setActor('authenticated', student);
     assert.deepEqual(await rpc('exam_grading_ready', [objectiveExam]), [true]);
@@ -183,7 +146,7 @@ test('036 exam confirmation, mixed grading, failure fallback and reviewer permis
     const jobs = (await sql('select value from public.claim_ai_exam_grades(8) as value')).map(row => row.value);
     assert.equal(jobs.length, 2);
     const finish = (job, score, retry = false, lease = job.lease) => rpc('complete_ai_exam_grade', [
-      job.attemptId, job.questionId, lease, score, score === null ? null : 'Đúng từ và đúng ngữ cảnh.', 'mock-haiku', retry,
+      job.attemptId, job.questionId, lease, score, score === null ? null : 'Đúng từ và đúng ngữ cảnh.', 'mock-model', retry,
     ]);
     const short = jobs.find(job => job.questionId === q1);
     const essay = jobs.find(job => job.questionId === q3);
@@ -237,7 +200,7 @@ test('worker requires the scheduler secret, validates model output and retries t
     SUPABASE_URL: 'https://example.test',
     SUPABASE_SERVICE_ROLE_KEY: 'fake-service-key',
     SUPABASE_PROXY_SECRET: 'fake-proxy-secret',
-    ANTHROPIC_API_KEY: 'fake-anthropic-key',
+    OPENAI_API_KEY: 'fake-openai-key',
   };
   const asset = 'https://example.test/storage/v1/object/public/exam-assets/images/test.webp';
   const job = { attemptId: uuid(1), questionId: uuid(2), lease: uuid(3), answer: '我们见面。', maxScore: 10,
@@ -249,21 +212,31 @@ test('worker requires the scheduler secret, validates model output and retries t
     if (url.endsWith('/claim_ai_exam_grades')) return Response.json([
       job, { ...job, questionId: uuid(4), answer: '失败' }, { ...job, questionId: uuid(5), answer: '非法分数' },
       { ...job, questionId: uuid(6), question: { ...job.question, imageUrl: 'https://elsewhere.test/image.webp' } },
+      { ...job, questionId: uuid(7), answer: '拒绝' }, { ...job, questionId: uuid(8), answer: '太长' },
+      { ...job, questionId: uuid(9), answer: '过滤' }, { ...job, questionId: uuid(10), answer: '坏请求' },
+      { ...job, questionId: uuid(11), answer: '坏JSON' },
     ]);
     if (url.endsWith('/complete_ai_exam_grade')) {
       completed.push(body);
       return new Response(null, { status: 204 });
     }
-    assert.equal(url, 'https://api.anthropic.com/v1/messages');
-    assert.equal(body.model, 'claude-haiku-5-5');
-    assert.equal(body.messages[0].content[0].source.url, asset);
-    assert.equal(options.headers['x-api-key'], env.ANTHROPIC_API_KEY);
+    assert.equal(url, 'https://api.openai.com/v1/responses');
+    assert.equal(body.model, 'gpt-6-luna');
+    assert.equal(body.store, false);
+    assert.equal(body.text.format.type, 'json_schema');
+    assert.equal(body.text.format.strict, true);
+    assert.deepEqual(body.input[0].content[0], { type: 'input_image', image_url: asset });
+    assert.equal(options.headers.authorization, 'Bearer ' + env.OPENAI_API_KEY);
     assert.equal(JSON.stringify(body).includes(job.attemptId), false);
     modelCalls++;
-    const { answer } = JSON.parse(body.messages[0].content[1].text);
+    const { answer } = JSON.parse(body.input[0].content[1].text);
     if (answer === '失败') return new Response(null, { status: 429 });
-    return Response.json({ stop_reason: 'end_turn', content: [{ type: 'text',
-      text: JSON.stringify({ score: answer === '非法分数' ? 11 : 8, feedback: 'Dùng từ đúng.' }) }] });
+    if (answer === '坏请求') return new Response(null, { status: 400 });
+    if (answer === '太长') return Response.json({ status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' }, output: [] });
+    if (answer === '过滤') return Response.json({ status: 'incomplete', incomplete_details: { reason: 'content_filter' }, output: [] });
+    const part = answer === '拒绝' ? { type: 'refusal', refusal: 'No' } : { type: 'output_text',
+      text: answer === '坏JSON' ? '{' : JSON.stringify({ score: answer === '非法分数' ? 11 : 8, feedback: 'Dùng từ đúng.' }) };
+    return Response.json({ status: 'completed', output: [{ type: 'reasoning', summary: [] }, { type: 'message', content: [part] }] });
   };
   const handler = createExamGradingHandler(env, mockFetch);
   assert.equal((await handler(new Request('https://app.test/api/exam-grading'))).status, 401);
@@ -271,8 +244,12 @@ test('worker requires the scheduler secret, validates model output and retries t
   const response = await handler(new Request('https://app.test/api/exam-grading', {
     method: 'POST', headers: { authorization: 'Bearer ' + env.EXAM_GRADING_CRON_SECRET },
   }));
-  assert.deepEqual(await response.json(), { claimed: 4, scored: 1, errors: 0 });
-  assert.equal(modelCalls, 3);
+  assert.deepEqual(await response.json(), { claimed: 9, scored: 1, errors: 0 });
+  assert.equal(modelCalls, 8);
   assert.deepEqual(completed.sort((a, b) => a.p_question_id.localeCompare(b.p_question_id))
-    .map(row => [row.p_score, row.p_retry]), [[8, false], [null, true], [null, true], [null, false]]);
+    .map(row => [row.p_score, row.p_retry]), [
+    [8, false], [null, true], [null, true], [null, false], // đạt, 429, điểm vượt thang, ảnh ngoài bucket
+    [null, false], [null, true], [null, false], [null, false], [null, true], // từ chối, hết token, bị lọc, 400, JSON hỏng
+  ]);
+  assert.ok(completed.every(row => row.p_model === 'gpt-6-luna'));
 });

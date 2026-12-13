@@ -1,13 +1,13 @@
 # Chấm AI cho đề luyện tập
 
-Migration [036](../../src/app/features/classes/data/036-ai-exam-grading.sql) chạy sau các migration hiện tại, trong một transaction. Kiểm thử trước trên database staging riêng. Chạy `npm run test:security`, `npm test -- --watch=false` và `npm run build` trước khi triển khai.
+Dùng migration [036](../../src/app/features/classes/data/036-ai-exam-grading.sql). Migration [039](../../src/app/features/exams/data/039-speaking-grading.sql) (câu nói) đã chạy trên database chung từ 13/12/2026 nhưng chưa có tính năng nào dùng tới. Mỗi migration chạy trong một transaction. Kiểm thử trước trên database staging riêng. Chạy `npm run test:security`, `npm test -- --watch=false` và `npm run build` trước khi triển khai.
 
 ## Cấu hình server
 
 | Biến Vercel | Giá trị |
 |---|---|
-| `ANTHROPIC_API_KEY` | Khách tạo và nhập secret từ tài khoản Anthropic của mình. Phí sử dụng được Anthropic ghi vào tài khoản đó. |
-| `ANTHROPIC_GRADING_MODEL` | Mặc định `claude-haiku-5-5`. |
+| `OPENAI_API_KEY` | Project key của project **HSK EXAM PLATFORM** (org MCC), không dùng admin key. Phí sử dụng tính vào org này. |
+| `OPENAI_GRADING_MODEL` | Tùy chọn. Mặc định `gpt-6-luna`. Model phải hỗ trợ Responses API, ảnh đầu vào, structured output và `reasoning.effort: low`. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Service-role JWT của đúng database đang triển khai. |
 | `SUPABASE_PROXY_SECRET` | Secret proxy đã dùng cho ứng dụng. |
 | `SUPABASE_URL` | URL Supabase của môi trường dùng để gọi RPC và kiểm tra nguồn ảnh. Mặc định là project của MCC. |
@@ -45,4 +45,4 @@ select cron.schedule(
 3. Kiểm tra ở cuối đề rồi bấm **Xác nhận cách chấm và lưu đề**. Các đề cũ đủ cách chấm được tự kiểm tra khi chạy migration. Đề đang dùng nhưng thiếu đáp án cần được người sửa cấu hình và xác nhận trước khi nhận bài nộp mới.
 4. Dùng tài khoản học viên thử để kiểm tra điểm và **Yêu cầu chấm lại**. Admin có quyền cấp vai trò **Người chấm bài** hoặc thêm quyền **Chấm lại bài thi** vào vai trò đã có.
 
-Bài nộp trước migration giữ điểm cũ. Worker chỉ nhận nội dung cần chấm, gồm câu hỏi, ảnh của đề, bài làm, cấp HSK và tiêu chí. Lịch chạy có thể tạm dừng bằng Supabase Cron khi cần xử lý sự cố, còn bài đã nộp và yêu cầu chấm lại được giữ trong database.
+Bài nộp trước migration giữ điểm cũ. Worker chỉ nhận nội dung cần chấm, gồm câu hỏi, ảnh của đề, bài làm, cấp HSK và tiêu chí. Yêu cầu gửi tới OpenAI đặt `store: false`. Các câu đã chấm trước đây giữ nguyên nhãn model cũ. Lịch chạy có thể tạm dừng bằng Supabase Cron khi cần xử lý sự cố, còn bài đã nộp và yêu cầu chấm lại được giữ trong database.

@@ -48,7 +48,7 @@
             <div><dt class="font-bold">Bài làm</dt><dd class="review-copy">{{ item.answer }}</dd></div>
             <div><dt class="font-bold">Lý do cần chấm</dt><dd class="review-copy">{{ item.reason }}</dd></div>
             @if (item.rubric) { <div><dt class="font-bold">Tiêu chí bổ sung</dt><dd class="review-copy">{{ item.rubric }}</dd></div> }
-            @if (item.score !== null) { <div><dt class="font-bold">AI chấm {{ item.score }}/{{ item.maxScore }} điểm</dt><dd class="review-copy">{{ item.feedback }}</dd></div> }
+            @if (item.score !== null) { <div><dt class="font-bold">AI chấm {{ item.score }}/{{ item.maxScore }} điểm</dt><dd class="review-copy">{{ item.feedback }}</dd><dd class="mt-1 text-xs">Điểm AI chỉ để tham khảo và có thể sai. Điểm bạn lưu là kết quả chính thức.</dd></div> }
           </dl>
           <form (ngSubmit)="save(item)" class="space-y-3 border-t border-brand-navy/10 pt-3 dark:border-white/10">
             <label class="block text-sm font-bold">
