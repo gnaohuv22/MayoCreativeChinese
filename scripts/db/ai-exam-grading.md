@@ -47,7 +47,7 @@ Học viên ghi âm, trình duyệt đổi sang MP3 và tải vào bucket riêng
 | Dạng câu | Tiêu chí |
 |---|---|
 | Trả lời bằng lời nói | Nội dung 40, phát âm và thanh điệu 35, độ trôi chảy 25 |
-| Dịch nói Việt → Trung | Độ chính xác về nghĩa 60, cách thể hiện 40 |
+| Dịch nói Việt → Trung | Nội dung 70, cách truyền đạt 30 (diễn đạt khác mà vẫn gần nghĩa chỉ tính vào phần 30) |
 
 Khi đổi trọng số, sửa file này rồi triển khai lại. Bài đã chấm giữ nhãn và trọng số cũ. Bản ghi không nghe được lời nói được chuyển vào **Chấm bài**.
 

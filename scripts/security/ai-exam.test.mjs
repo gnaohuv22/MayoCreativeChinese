@@ -320,8 +320,8 @@ test('worker grades recordings from weighted sub-scores and purges expired files
   for (current of jobs) assert.equal((await call({})).status, 200);
   const outcome = n => [completed[uuid(n)].p_score, completed[uuid(n)].p_retry, completed[uuid(n)].p_transcript];
   assert.deepEqual(outcome(1), [7.05, false, '嗯，我家有三口人']); // 80×40 + 60×35 + 70×25
-  assert.deepEqual(outcome(2), [7.4, false, '嗯，我家有三口人']); // 90×60 + 50×40
-  assert.deepEqual(completed[uuid(2)].p_sub_scores.map(s => [s.key, s.weight, s.score]), [['meaning', 60, 90], ['delivery', 40, 50]]);
+  assert.deepEqual(outcome(2), [7.8, false, '嗯，我家有三口人']); // 90×70 + 50×30
+  assert.deepEqual(completed[uuid(2)].p_sub_scores.map(s => [s.key, s.weight, s.score]), [['meaning', 70, 90], ['delivery', 30, 50]]);
   assert.equal(completed[uuid(1)].p_model, 'gpt-audio-1.5');
   assert.deepEqual(outcome(3), [null, false, null]); // mất file
   assert.deepEqual(outcome(4), [null, false, null]); // không có lời nói
