@@ -22,6 +22,7 @@ import { StudentService } from '../../../classes/services/student.service';
 import { hasPartStimulus, partOptionLabels } from '../../models/exam.model';
 import { parseOrderingTokens, type OrderingToken } from '../../models/exam-ordering';
 import { OrderingAnswerComponent } from '../../components/ordering-answer/ordering-answer';
+import { countHanCharacters } from '../../utils/han-count.util';
 import type { Exam, ExamSection, ExamQuestion, UserAnswers } from '../../models/exam.model';
 import { AppIconComponent } from '../../../../components/shared/icon/app-icon';
 import { UNLOCK_CONTACT_URL, contentAccess } from '../../../../components/shared/visibility/content-visibility';
@@ -39,6 +40,7 @@ import { ThemeToggleComponent } from '../../../../components/shared/theme-toggle
 export class ExamTakeComponent implements OnInit, OnDestroy {
   readonly hasPartStimulus = hasPartStimulus;
   readonly partOptionLabels = partOptionLabels;
+  readonly countHanCharacters = countHanCharacters;
 
   /** Câu trắc nghiệm có phương án dạng ảnh (hiển thị lưới 3 cột) */
   hasOptionImages(q: ExamQuestion): boolean {
