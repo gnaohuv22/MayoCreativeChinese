@@ -352,7 +352,7 @@
                   <img [src]="q.imageUrl" loading="lazy" decoding="async" alt="Hình ảnh câu hỏi" class="w-full object-contain max-h-72" />
                 </div>
               }
-              @if (q.partImageUrl && q.aiEnabled && q.partImageUrl !== q.imageUrl) {
+              @if (q.partImageUrl && q.aiEnabled && !q.imageUrl) {
                 <img [src]="q.partImageUrl" loading="lazy" alt="Hình ảnh chung của phần thi" class="max-h-72 max-w-full rounded-xl object-contain" />
               }
 

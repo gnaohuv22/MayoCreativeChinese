@@ -457,6 +457,7 @@ export class ExamTakeComponent implements OnInit, OnDestroy {
         this.saveDraft();
       }
       const saved = await this.studentService.submitAttempt(ex.id || '', this.answers(), timeSpent, this.aiSubmissionToken);
+      if (saved.staleExam) await this.reloadEditedExam(ex);
       if (saved.error) {
         this.isSubmitting.set(false);
         this.saveDraft();
@@ -499,12 +500,50 @@ export class ExamTakeComponent implements OnInit, OnDestroy {
     return `mayo_exam_draft_${id}`;
   }
 
+  /** Số thứ tự của từng câu theo ID, để chuyển bài làm sang đề mới khi đề được lưu lại (câu hỏi đổi ID) */
+  private questionNums(exam: Exam | null): Record<string, number> {
+    const nums: Record<string, number> = {};
+    for (const sec of exam?.sections ?? []) {
+      for (const part of sec.parts ?? []) {
+        for (const q of part.questions ?? []) if (q.id) nums[q.id] = q.question_num;
+      }
+    }
+    return nums;
+  }
+
+  /** Giữ các câu còn trong đề; câu đã đổi ID thì chuyển sang câu cùng số thứ tự, không tìm được thì bỏ */
+  private carryOver<T>(entries: Record<string, T>, oldNums: Record<string, number> | undefined): Record<string, T> {
+    const current = this.questionNums(this.exam());
+    const idByNum = new Map(Object.entries(current).map(([id, num]) => [num, id]));
+    const result: Record<string, T> = {};
+    for (const [id, value] of Object.entries(entries)) {
+      if (id in current) result[id] = value;
+    }
+    for (const [id, value] of Object.entries(entries)) {
+      const target = id in current ? undefined : idByNum.get(oldNums?.[id] ?? -1);
+      if (target && !(target in result)) result[target] = value;
+    }
+    return result;
+  }
+
+  /** Server từ chối vì đề vừa được lưu lại: tải đề mới và chuyển bài làm sang theo số thứ tự câu */
+  private async reloadEditedExam(stale: Exam) {
+    const fresh = await this.examService.getExamWithDetails(stale.id || '');
+    if (!fresh?.sections?.length) return;
+    const oldNums = this.questionNums(stale);
+    this.exam.set(fresh);
+    this.answers.set(this.carryOver(this.answers(), oldNums));
+    const flags = this.carryOver(Object.fromEntries([...this.flaggedQuestionIds()].map(id => [id, true])), oldNums);
+    this.flaggedQuestionIds.set(new Set(Object.keys(flags)));
+  }
+
   private saveDraft() {
     const ex = this.exam();
     if (!ex?.id) return;
     try {
       const draft = {
         answers: this.answers(),
+        questionNums: this.questionNums(ex),
         aiSubmissionToken: this.aiSubmissionToken,
         flagged: Array.from(this.flaggedQuestionIds()),
         timeRemaining: this.timeRemainingSeconds(),
@@ -521,8 +560,11 @@ export class ExamTakeComponent implements OnInit, OnDestroy {
       if (!str) return;
       const draft = JSON.parse(str);
       this.aiSubmissionToken = draft.aiSubmissionToken;
-      if (draft.answers) this.answers.set(draft.answers);
-      if (draft.flagged) this.flaggedQuestionIds.set(new Set(draft.flagged));
+      if (draft.answers) this.answers.set(this.carryOver(draft.answers, draft.questionNums));
+      if (draft.flagged) {
+        const flags = this.carryOver(Object.fromEntries((draft.flagged as string[]).map(id => [id, true])), draft.questionNums);
+        this.flaggedQuestionIds.set(new Set(Object.keys(flags)));
+      }
 
       let remaining = this.initialDurationSeconds();
       if (draft.targetEndTime) {

@@ -59,12 +59,16 @@ export class StudentService {
   }
 
   /** Lưu bài nộp lên tài khoản (chỉ học viên; nhân sự làm bài thì không lưu) */
-  async submitAttempt(examId: string, answers: UserAnswers, timeSpentSeconds: number, submissionToken?: string): Promise<{ id?: string; error?: string }> {
+  /** staleExam: bài làm trỏ tới câu hỏi không còn trong đề (đề vừa được lưu lại trong trình sửa, câu hỏi đổi ID) */
+  async submitAttempt(examId: string, answers: UserAnswers, timeSpentSeconds: number, submissionToken?: string): Promise<{ id?: string; error?: string; staleExam?: boolean }> {
     if (!this.auth.isLearner()) return {};
     const { data, error } = await this.supabase.rpc('submit_exam_attempt', {
       p_attempt: { exam_id: examId, answers, time_spent_secs: timeSpentSeconds, submission_token: submissionToken },
     });
     if (error) console.error('submit_exam_attempt failed:', error);
+    if (error?.code === '22023' && error.message === 'Invalid answers') {
+      return { error: 'Đề vừa được cập nhật. Vui lòng kiểm tra lại bài làm rồi nộp bài.', staleExam: true };
+    }
     return error ? { error: error.code === '22023' ? error.message : 'Chưa nộp được bài. Vui lòng thử lại.' }
       : { id: data as string };
   }

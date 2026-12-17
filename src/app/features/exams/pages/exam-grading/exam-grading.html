@@ -37,7 +37,7 @@
           <h2 id="grading-question-heading" class="mb-3 text-lg font-bold">Câu {{ item.question.questionNum }}</h2>
           @if (item.question.instructions) { <p class="review-copy text-sm">{{ item.question.instructions }}</p> }
           @if (item.question.stimulus) { <p class="review-copy mt-2 text-sm">{{ item.question.stimulus }}</p> }
-          @if (item.question.partImageUrl && item.question.partImageUrl !== item.question.imageUrl) {
+          @if (item.question.partImageUrl && !item.question.imageUrl) {
             <img [src]="item.question.partImageUrl" alt="Tranh chung của phần thi" class="my-2 max-h-60 max-w-full rounded-lg object-contain" />
           }
           @if (item.question.imageUrl) {
