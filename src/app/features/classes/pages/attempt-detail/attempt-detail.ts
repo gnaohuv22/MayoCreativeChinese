@@ -35,14 +35,14 @@ export class AttemptDetailComponent {
   readonly loadFailed = signal(false);
   readonly attempt = signal<AttemptDetail | null>(null);
 
-  /** Tranh và đoạn văn chung chỉ hiện ở câu đầu tiên dùng tới chúng. */
+  /** Tranh và đoạn văn chung chỉ hiện ở câu đầu tiên dùng tới chúng; câu có tranh riêng thì không hiện tranh chung. */
   readonly questions = computed(() =>
     (this.attempt()?.questionResults ?? []).map((q, i, all) => {
       const previous: AttemptQuestion | undefined = all[i - 1];
       return {
         ...q,
         sharedText: q.stimulus && q.stimulus !== previous?.stimulus ? q.stimulus : null,
-        sharedImage: q.partImageUrl && q.partImageUrl !== previous?.partImageUrl && q.partImageUrl !== q.imageUrl ? q.partImageUrl : null,
+        sharedImage: q.partImageUrl && q.partImageUrl !== previous?.partImageUrl && !q.imageUrl ? q.partImageUrl : null,
       };
     }),
   );

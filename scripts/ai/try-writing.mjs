@@ -20,6 +20,13 @@ const exercise = { questionType: 'essay', content: '请谈谈坚持锻炼的好�
 const yesterday = { questionType: 'short_answer', content: '你昨天做什么了？', instructions: sentence };
 const travel = { questionType: 'essay', content: '请介绍一次难忘的旅行。', instructions: paragraph };
 const phones = { questionType: 'essay', content: '请谈谈手机对人际关系的影响。', instructions: paragraph };
+// Tranh thật của đề HSK 4 - ĐỀ THI THỬ 01 (câu 96, 97, 100), bucket public exam-assets
+const ORIGIN = 'https://animyjihwiyqsxvikxxg.supabase.co';
+const picture = (content, file) => ({ questionType: 'short_answer', content, instructions: '第96-100题',
+  imageUrl: `${ORIGIN}/storage/v1/object/public/exam-assets/images/${file}` });
+const diary = picture('日记', '1797261598221_Screenshot_2026-12-14_at_22_19_26.png');
+const taste = picture('尝', '1797261661231_Screenshot_2026-12-14_at_22_19_33.png');
+const lively = picture('活泼', '1797261704695_Screenshot_2026-12-14_at_22_19_52.png');
 
 // min / max: khoảng điểm hợp lý trên thang 10. below: phải thấp hơn bài kia.
 const SAMPLES = [
@@ -57,6 +64,12 @@ const SAMPLES = [
     answer: '我去年去了北京。北京很大，人很多。我和爸爸妈妈一起去的。我们坐飞机去北京。我们去了很多地方，吃了很多中国菜。北京的菜很好吃。天气也很好。我们都很高兴。我很喜欢北京。我明年还想去北京。' },
   { id: 'hsk5-rich', note: 'HSK 5, đoạn văn hay', level: 5, question: exercise, min: 8.8, max: 10,
     answer: '坚持锻炼不仅能增强体质，还能缓解工作带来的压力。我从去年开始每天跑步，刚开始觉得很辛苦，几乎想放弃，后来却逐渐养成了习惯。现在我的精力比以前充足，睡眠质量也明显改善了。可见，只要合理安排时间，运动就会给生活带来积极的变化。' },
+  { id: 'hsk4-picture-short', note: 'HSK 4 tranh, câu 4 chữ, thiếu dấu câu (bài của Mai)', level: 4, question: diary, min: 3.5, max: 3.5, answer: '她写日记' },
+  { id: 'hsk4-picture-rich', note: 'HSK 4 tranh, câu đầy đủ có chi tiết', level: 4, question: diary, min: 9, max: 10,
+    answer: '她一边喝咖啡，一边想今天的日记应该写什么。' },
+  { id: 'hsk4-picture-fragment', note: 'HSK 4 tranh, chỉ có 1–2 thành phần (bài của Mai)', level: 4, question: taste, min: 0, max: 3.5, answer: '我尝尝' },
+  { id: 'hsk4-picture-gender', note: 'HSK 4 tranh bé gái, viết 小男孩 (bài của Mai)', level: 4, question: lively, min: 3, max: 3, answer: '小男孩很活泼。' },
+  { id: 'hsk4-picture-basic', note: 'HSK 4 tranh, 6 chữ đúng', level: 4, question: lively, min: 7, max: 7, answer: '小女孩很活泼。' },
   { id: 'hsk5-basic', note: 'HSK 5, đúng nhưng chỉ dùng từ HSK 1–3', level: 5, question: exercise, min: 5, max: 8, below: 'hsk5-rich',
     answer: '我觉得运动很好。我每天都跑步，跑步以后我很高兴，身体也很好。我的朋友不喜欢运动，他常常生病。我告诉他，你要多运动，这样身体会更好。现在他也和我一起跑步，我们每天都很快乐。' },
   { id: 'hsk5-stuffed', note: 'HSK 5, từ khó dùng gượng và sai', level: 5, question: exercise, min: 1, max: 6, below: 'hsk5-basic',
@@ -87,7 +100,7 @@ async function openai(url, init) {
 
 const gradeOnce = sample => gradeWrittenAnswer(
   { hskLevel: sample.level, hskVersion: sample.version ?? '2.0', question: sample.question, answer: sample.answer, rubric: sample.rubric ?? null, maxScore: 10 },
-  { origin: 'https://storage.invalid', model: DEFAULT_GRADING_MODEL, apiKey, fetcher: openai },
+  { origin: ORIGIN, model: DEFAULT_GRADING_MODEL, apiKey, fetcher: openai },
 ).catch(error => ({ score: null, retry: true, reason: error.message }));
 
 // Worker cũng chấm lại khi gặp lỗi tạm thời hoặc nhận xét sai ngôn ngữ
@@ -115,7 +128,7 @@ for (const sample of SAMPLES) {
   rows.push({ sample, results, ok });
 }
 
-const explain = ({ detail }) => detail
+const explain = ({ detail }) => detail?.notes ? `tranh: ${detail.picture}; trừ: ${detail.notes.join(', ') || 'không'}` : detail
   ? `mức ${detail.band}, lỗi: ${detail.errors.map(error => `${error.quote} (${error.type})`).join(', ') || 'không'}, thiếu chữ: ${detail.missing * 10}%` : '-';
 const cell = text => String(text ?? '').replace(/\|/g, '/').replace(/\s+/g, ' ');
 await writeFile(`${OUT}/writing.md`, [

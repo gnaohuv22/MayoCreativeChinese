@@ -333,3 +333,63 @@ test('fixed rules settle the bands the model is inconsistent about', async () =>
   assert.equal(await grade('我喜欢跑步。我每天都跑步。', 5, 'B'), 7); // đề HSK 5, từ HSK 1–3
   assert.equal(await grade('锻炼能缓解压力，改善睡眠。', 5, 'C'), 8); // có từ HSK 4–5 nên không bị xếp dưới cấp
 });
+
+test('a question picture replaces the part picture sent to the model', async () => {
+  const origin = 'https://example.test';
+  const own = `${origin}/storage/v1/object/public/exam-assets/own.webp`;
+  const shared = `${origin}/storage/v1/object/public/exam-assets/example.webp`;
+  const imagesSent = async question => {
+    let images;
+    await gradeWrittenAnswer(
+      { hskLevel: 4, hskVersion: '2.0', question: { questionType: 'sentence', ...question }, answer: '她在看书。', maxScore: 9 },
+      { origin, model: 'gpt-6-luna', apiKey: 'fake-openai-key', fetcher: async (_url, init) => {
+        images = JSON.parse(init.body).input[0].content.filter(item => item.type === 'input_image').map(item => item.image_url);
+        return new Response(null, { status: 500 });
+      } },
+    );
+    return images;
+  };
+  assert.deepEqual(await imagesSent({ imageUrl: own, partImageUrl: shared }), [own]);
+  assert.deepEqual(await imagesSent({ partImageUrl: shared }), [shared]);
+});
+
+test('picture sentences follow the teacher barem: the model reports, the server scores', async () => {
+  const origin = 'https://example.test';
+  let body;
+  const reply = { picture: 'Một bé gái đang cười', word_use: 'correct', related: true, mismatches: [], complete: true, has_detail: true, errors: [],
+    feedback: 'Câu trả lời dùng đúng từ.', sample: '这个小女孩又可爱又活泼。' };
+  const grade = (answer, report = {}, content = '活泼', rubric = null) => gradeWrittenAnswer(
+    { hskLevel: 4, hskVersion: '2.0', maxScore: 10, answer, rubric,
+      question: { questionType: 'short_answer', content, instructions: '第96-100题', imageUrl: `${origin}/storage/v1/object/public/exam-assets/girl.webp` } },
+    { origin, model: 'gpt-6-luna', apiKey: 'fake-openai-key', fetcher: async (_url, init) => {
+      body = JSON.parse(init.body);
+      return Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text',
+        text: JSON.stringify(report.band ? report : { ...reply, ...report }) }] }] });
+    } },
+  );
+  const full = await grade('这个小女孩在公园里玩得很开心，非常活泼。');
+  assert.equal(full.score, 10);
+  assert.match(body.instructions, /nhìn tranh/);
+  assert.equal(JSON.parse(body.input[0].content[1].text).word, '活泼');
+  assert.match(full.feedback, /Câu mẫu: 这个小女孩又可爱又活泼。$/);
+
+  // 6 chữ: tối đa 70%, sai giới tính −40%
+  const boy = await grade('小男孩很活泼。', { mismatches: [{ type: 'gender', quote: '小男孩' }] });
+  assert.equal(boy.score, 3);
+  assert.match(boy.feedback, /sai giới tính nhân vật \(−40%\)/);
+  // Câu ngắn tối đa 40%, thiếu dấu câu −5%
+  assert.equal((await grade('她写日记', {}, '日记')).score, 3.5);
+  assert.equal((await grade('我尝尝。', { complete: false }, '尝')).score, 4);
+  // 8 chữ nhưng sơ sài: tối đa 70%; lỗi ngữ pháp nhẹ −10%, sai chữ −5%
+  assert.equal((await grade('这个小女孩非常地活拨。', { has_detail: false, errors: [{ type: 'minor', quote: '地' }, { type: 'typo', quote: '活拨' }] })).score, 5.5);
+  // Không dùng từ, không phải tiếng Trung: 0
+  assert.equal((await grade('这个小女孩非常可爱，她在笑。', { word_use: 'missing' })).score, 0);
+  assert.equal((await grade('cô bé rất hoạt bát')).score, 0);
+  // Lạc tranh: tối đa 20%, không trừ thêm lỗi tranh
+  assert.equal((await grade('我今天很活泼地去上班了。', { related: false, mismatches: [{ type: 'gender', quote: '我' }] })).score, 2);
+  // Lỗi tranh không có trong bài làm thì bỏ qua; dùng dấu chấm tiếng Anh −5%
+  assert.equal((await grade('这个小女孩在公园里玩得很开心，非常活泼.', { mismatches: [{ type: 'age', quote: '老人' }] })).score, 9.5);
+  // Đề có tiêu chí của giáo viên thì không dùng barem tranh
+  await grade('小女孩很活泼。', { errors: [], min_han_count: 0, band: 'A', quality_percent: 95, feedback: 'Câu trả lời tốt.' }, '活泼', 'Chỉ cần dùng đúng từ.');
+  assert.doesNotMatch(body.instructions, /nhìn tranh, dùng từ cho sẵn/);
+});
