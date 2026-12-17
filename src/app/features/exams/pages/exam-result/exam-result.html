@@ -49,7 +49,9 @@
             </h1>
           </div>
 
-          @if (sub.gradingPending) {
+          @if (sub.gradingPending && !attemptId()) {
+            <span class="rounded-full bg-zinc-100 px-4 py-1.5 text-xs font-bold text-zinc-700 dark:bg-white/10 dark:text-zinc-200">Bản xem thử</span>
+          } @else if (sub.gradingPending) {
             <span role="status" class="rounded-full bg-amber-100 px-4 py-1.5 text-xs font-bold text-amber-950 dark:bg-amber-950 dark:text-amber-100">Đang chấm</span>
           } @else {
           <span
@@ -82,7 +84,7 @@
             <div class="space-y-1">
               <div class="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Tổng điểm đạt được</div>
               <div class="text-base font-extrabold text-brand-navy dark:text-white">
-                {{ sub.gradingPending ? (attemptId() ? 'Điểm sẽ cập nhật khi chấm xong.' : 'Bản xem thử chỉ chấm các câu có đáp án.') : sub.isPassed ? 'Chúc mừng bạn đã vượt qua kỳ thi thử!' : 'Cố gắng ôn luyện thêm để vượt qua điểm sàn nhé!' }}
+                {{ sub.gradingPending ? (attemptId() ? 'Điểm sẽ cập nhật khi chấm xong.' : 'Bản xem thử không gửi câu Trợ giảng MCC đi chấm. Hãy nộp bằng tài khoản học viên để chấm AI.') : sub.isPassed ? 'Chúc mừng bạn đã vượt qua kỳ thi thử!' : 'Cố gắng ôn luyện thêm để vượt qua điểm sàn nhé!' }}
               </div>
               <div class="text-xs text-zinc-500 dark:text-zinc-400">
                 Điểm sàn cần đạt: <strong>{{ sub.passingScore }} / {{ sub.totalScoreMax }} điểm</strong>
@@ -122,6 +124,24 @@
           </div>
 
         </div>
+
+        @if (attemptId() && sub.gradingPending && aiProgress().total) {
+          @let progress = aiProgress();
+          <div role="status" class="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-800 dark:bg-amber-950/40">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-amber-950 dark:text-amber-100">
+              <span>Trợ giảng MCC đang chấm {{ progress.done }}/{{ progress.total }} câu</span>
+              <span class="text-xs font-bold">{{ progress.percent }}%</span>
+            </div>
+            <div class="h-2 overflow-hidden rounded-full bg-amber-200/70 dark:bg-amber-900">
+              <div class="h-full rounded-full bg-amber-500 transition-[width] duration-500" [style.width.%]="progress.percent"></div>
+            </div>
+            @if (progress.waitingTeacher) {
+              <p class="text-xs text-amber-900 dark:text-amber-200">{{ progress.waitingTeacher }} câu đang chờ giáo viên chấm.</p>
+            } @else {
+              <p class="text-xs text-amber-900 dark:text-amber-200">Thường xong trong vài phút. Trang tự cập nhật điểm.</p>
+            }
+          </div>
+        }
 
         @if (hasAiGrades()) {
           <p role="note" class="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
@@ -300,7 +320,7 @@
                 } @else if (q.gradingSource === 'pending') {
                   <span class="text-sm font-semibold">{{ q.reviewRequested ? 'Chờ giáo viên chấm' : 'Đang chấm' }}</span>
                 } @else if (q.aiEnabled && !attemptId()) {
-                  <span class="text-sm font-semibold">Trợ giảng MCC · Xem thử</span>
+                  <span class="text-sm font-semibold">Trợ giảng MCC · Bản xem thử không chấm</span>
                 } @else if (q.isCorrect) {
                   <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
                     <app-icon name="check-circle" size="xs" />

@@ -106,6 +106,13 @@ export class ExamTakeComponent implements OnInit, OnDestroy {
     return list;
   });
 
+  /** Gợi ý ô nhập thứ tự theo nhãn trong câu hỏi: A B C → "ABC", 1 2 3 → "123" */
+  orderingPlaceholder(content: string | null | undefined): string {
+    const labels = [...(content ?? '').matchAll(/^\s*([A-Z]|\d{1,2})(?=[\s.、:：)])/gm)].map(m => m[1]);
+    const example = labels.length > 1 ? labels.join('') : 'ABCD hoặc 1234';
+    return `Sắp xếp theo thứ tự, VD: ${example}`;
+  }
+
   /** Từ cần sắp xếp của mỗi câu dạng 'ordering' (theo question id) — tách 1 lần khi tải đề */
   orderingTokens = computed(() => {
     const map = new Map<string, OrderingToken[]>();

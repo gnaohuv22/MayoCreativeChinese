@@ -59,6 +59,13 @@ export class ExamResultComponent implements OnInit, OnDestroy {
   isLoading = signal<boolean>(true);
   currentFilter = signal<FilterType>('all');
   readonly objectiveCount = computed(() => this.submission()?.questionResults.filter(q => !q.aiEnabled).length ?? 0);
+  /** Tiến độ chấm AI của bài đã nộp: số câu AI đã có điểm / tổng số câu AI */
+  readonly aiProgress = computed(() => {
+    const questions = this.submission()?.questionResults.filter(q => q.aiEnabled) ?? [];
+    const done = questions.filter(q => q.gradingSource === 'ai' || q.gradingSource === 'teacher').length;
+    const waitingTeacher = questions.filter(q => q.gradingSource === 'pending' && q.reviewRequested).length;
+    return { total: questions.length, done, waitingTeacher, percent: questions.length ? Math.round(done / questions.length * 100) : 0 };
+  });
   readonly hasAiGrades = computed(() => this.submission()?.questionResults.some(q => q.gradingSource === 'ai') ?? false);
 
   // Computed: Lọc câu hỏi theo trạng thái
