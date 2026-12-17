@@ -39,7 +39,11 @@
 }
 
 .part-stimulus__body {
-  max-height: 32vh;
+  max-height: 26vh;
+}
+
+.part-stimulus__image {
+  max-height: 18vh;
 }
 
 @media (min-width: 640px) {
@@ -52,6 +56,10 @@
   }
 
   .part-stimulus__body {
-    max-height: 42vh;
+    max-height: 30vh;
+  }
+
+  .part-stimulus__image {
+    max-height: min(18rem, 20vh);
   }
 }

@@ -351,7 +351,7 @@
                         loading="lazy"
                         decoding="async"
                         alt="Tranh dùng chung của phần thi"
-                        class="w-full max-w-2xl mx-auto object-contain rounded-2xl bg-white"
+                        class="part-stimulus__image w-auto max-w-full mx-auto object-contain rounded-2xl bg-white"
                       />
                     }
                     @if (part.stimulus_text) {
@@ -577,7 +577,7 @@
                           type="text"
                           [ngModel]="answers()[q.id || ''] || ''"
                           (ngModelChange)="selectAnswer(q.id || '', $event)"
-                          placeholder="VD: ①④②③"
+                          [placeholder]="orderingPlaceholder(q.content)"
                           class="w-full px-4 py-3 rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/10 focus:border-brand-pink focus:outline-none text-sm font-medium text-brand-navy dark:text-white"
                         />
                       }
