@@ -79,6 +79,10 @@
       </section>
     }
 
+    @if (quota(); as q) {
+      <app-exam-quota [quota]="q" />
+    }
+
     <!-- Lớp -->
     @if (cls(); as c) {
       <section class="mcc-card p-6 sm:p-7 grid md:grid-cols-[1fr_auto] gap-6">
@@ -200,6 +204,8 @@
                   <span class="text-right shrink-0">
                     @if (a.grading_pending) {
                       <span class="text-xs font-bold">Đang chấm</span>
+                    } @else if (a.score == null) {
+                      <span class="text-xs font-bold text-zinc-600 dark:text-zinc-300">Chưa chấm tự luận</span>
                     } @else {
                       <span class="text-base font-black" [class.text-emerald-600]="passed(a) === true" [class.text-red-600]="passed(a) === false">{{ a.score }}</span>
                       <span class="text-xs text-zinc-400 dark:text-zinc-400">/{{ a.total_score }}</span>

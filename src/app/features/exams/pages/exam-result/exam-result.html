@@ -29,13 +29,14 @@
       <!-- HERO SCORE BANNER -->
       <!-- =================================================================== -->
       @let sub = submission()!;
+      @let noTotal = sub.gradingPending || ungradedCount() > 0;
       <div
         [class.border-emerald-500/30]="sub.isPassed"
         [class.bg-gradient-to-b]="true"
         [class.from-emerald-500/10]="sub.isPassed"
         [class.to-white]="sub.isPassed"
-        [class.border-rose-500/30]="!sub.isPassed && !sub.gradingPending"
-        [class.from-rose-500/10]="!sub.isPassed && !sub.gradingPending"
+        [class.border-rose-500/30]="!sub.isPassed && !noTotal"
+        [class.from-rose-500/10]="!sub.isPassed && !noTotal"
         [class.to-white]="!sub.isPassed"
         [class.dark:to-brand-dark]="true"
         class="p-8 sm:p-10 rounded-3xl border shadow-xl relative overflow-hidden space-y-8"
@@ -53,6 +54,8 @@
             <span class="rounded-full bg-zinc-100 px-4 py-1.5 text-xs font-bold text-zinc-700 dark:bg-white/10 dark:text-zinc-200">Bản xem thử</span>
           } @else if (sub.gradingPending) {
             <span role="status" class="rounded-full bg-amber-100 px-4 py-1.5 text-xs font-bold text-amber-950 dark:bg-amber-950 dark:text-amber-100">Đang chấm</span>
+          } @else if (ungradedCount()) {
+            <span class="rounded-full bg-zinc-100 px-4 py-1.5 text-xs font-bold text-zinc-700 dark:bg-white/10 dark:text-zinc-200">Chưa chấm tự luận</span>
           } @else {
           <span
             [class.bg-emerald-500]="sub.isPassed"
@@ -74,17 +77,17 @@
                  [class.border-emerald-500]="sub.isPassed"
                  [class.text-emerald-600]="sub.isPassed"
                  [class.dark:text-emerald-400]="sub.isPassed"
-                 [class.border-rose-500]="!sub.isPassed && !sub.gradingPending"
-                 [class.text-rose-500]="!sub.isPassed && !sub.gradingPending"
-                 [class.dark:text-rose-400]="!sub.isPassed && !sub.gradingPending">
-              <span class="text-3xl font-black leading-none">{{ sub.gradingPending ? '—' : sub.totalScoreEarned }}</span>
+                 [class.border-rose-500]="!sub.isPassed && !noTotal"
+                 [class.text-rose-500]="!sub.isPassed && !noTotal"
+                 [class.dark:text-rose-400]="!sub.isPassed && !noTotal">
+              <span class="text-3xl font-black leading-none">{{ noTotal ? '—' : sub.totalScoreEarned }}</span>
               <span class="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 mt-0.5">/{{ sub.totalScoreMax }}</span>
             </div>
 
             <div class="space-y-1">
               <div class="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Tổng điểm đạt được</div>
               <div class="text-base font-extrabold text-brand-navy dark:text-white">
-                {{ sub.gradingPending ? (attemptId() ? 'Điểm sẽ cập nhật khi chấm xong.' : 'Bản xem thử không gửi câu Trợ giảng MCC đi chấm. Hãy nộp bằng tài khoản học viên để chấm AI.') : sub.isPassed ? 'Chúc mừng bạn đã vượt qua kỳ thi thử!' : 'Cố gắng ôn luyện thêm để vượt qua điểm sàn nhé!' }}
+                {{ sub.gradingPending ? (attemptId() ? 'Điểm sẽ cập nhật khi chấm xong.' : 'Bản xem thử không gửi câu tự luận cho Mayo AI chấm. Hãy nộp bằng tài khoản học viên để được chấm.') : ungradedCount() ? 'Bài này chưa có tổng điểm.' : sub.isPassed ? 'Chúc mừng bạn đã vượt qua kỳ thi thử!' : 'Cố gắng ôn luyện thêm để vượt qua điểm sàn nhé!' }}
               </div>
               <div class="text-xs text-zinc-500 dark:text-zinc-400">
                 Điểm sàn cần đạt: <strong>{{ sub.passingScore }} / {{ sub.totalScoreMax }} điểm</strong>
@@ -129,7 +132,7 @@
           @let progress = aiProgress();
           <div role="status" class="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-800 dark:bg-amber-950/40">
             <div class="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-amber-950 dark:text-amber-100">
-              <span>Trợ giảng MCC đang chấm {{ progress.done }}/{{ progress.total }} câu</span>
+              <span>Mayo AI đang chấm {{ progress.done }}/{{ progress.total }} câu</span>
               <span class="text-xs font-bold">{{ progress.percent }}%</span>
             </div>
             <div class="h-2 overflow-hidden rounded-full bg-amber-200/70 dark:bg-amber-900">
@@ -143,9 +146,15 @@
           </div>
         }
 
+        @if (ungradedCount(); as count) {
+          <p role="status" class="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+            Bạn đã hết hạn mức Mayo AI khi nộp bài, nên {{ count }} câu tự luận chưa được chấm. Các câu có đáp án vẫn được chấm như bình thường.
+          </p>
+        }
+
         @if (hasAiGrades()) {
           <p role="note" class="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
-            Bài này có câu do Trợ giảng MCC (AI) chấm. Điểm và nhận xét của AI chỉ để tham khảo và có thể sai, điểm giáo viên chấm mới là kết quả chính thức.
+            Bài này có câu do Mayo AI chấm. Điểm và nhận xét của Mayo AI chỉ để tham khảo và có thể sai, điểm giáo viên chấm mới là kết quả chính thức.
           </p>
         }
 
@@ -168,6 +177,10 @@
           </div>
         </div>
       </div>
+
+      @if (isFreeLearner()) {
+        <app-upgrade-banner [moment]="ungradedCount() ? 'ungraded' : 'after'" [quota]="quota()" />
+      }
 
       <!-- =================================================================== -->
       <!-- SECTION SKILLS BREAKDOWN -->
@@ -193,13 +206,13 @@
                   <span>{{ sec.title }}</span>
                 </span>
                 <span class="text-xs font-extrabold text-brand-pink">
-                  {{ sec.gradingPending ? 'Đang chấm' : sec.percentage + '%' }}
+                  {{ sec.gradingPending ? 'Đang chấm' : sec.scoreEarned === null ? 'Chưa chấm' : sec.percentage + '%' }}
                 </span>
               </div>
 
               <!-- Big Section Score -->
               <div class="flex items-baseline gap-1">
-                <span class="text-2xl font-black text-brand-navy dark:text-white">{{ sec.gradingPending ? '—' : sec.scoreEarned }}</span>
+                <span class="text-2xl font-black text-brand-navy dark:text-white">{{ sec.gradingPending ? '—' : sec.scoreEarned ?? '—' }}</span>
                 <span class="text-xs font-semibold text-zinc-500 dark:text-zinc-400">/ {{ sec.maxScore }} điểm</span>
               </div>
 
@@ -207,7 +220,7 @@
               <div class="w-full h-2 rounded-full bg-zinc-100 dark:bg-white/10 overflow-hidden">
                 <div
                   class="h-full bg-gradient-to-r from-brand-pink to-brand-navy rounded-full"
-                  [style.width.%]="sec.gradingPending ? 0 : sec.percentage"
+                  [style.width.%]="sec.gradingPending || sec.scoreEarned === null ? 0 : sec.percentage"
                 ></div>
               </div>
 
@@ -308,7 +321,7 @@
                       (keydown.escape)="tooltipQuestion.set(null)"
                       (click)="tooltipQuestion.set(q.questionId)">
                       <app-icon name="question-mark" size="xs" />
-                      Trợ giảng MCC
+                      Mayo AI
                     </button>
                     <span role="tooltip" class="ai-grade-tooltip"
                       [attr.id]="'ai-grade-help-' + q.questionId"
@@ -319,8 +332,10 @@
                   <span class="text-sm font-semibold">Giáo viên đã chấm · {{ q.scoreEarned }}/{{ q.maxScore }} đ</span>
                 } @else if (q.gradingSource === 'pending') {
                   <span class="text-sm font-semibold">{{ q.reviewRequested ? 'Chờ giáo viên chấm' : 'Đang chấm' }}</span>
+                } @else if (q.gradingSource === 'skipped') {
+                  <span class="text-sm font-semibold">Chưa chấm</span>
                 } @else if (q.aiEnabled && !attemptId()) {
-                  <span class="text-sm font-semibold">Trợ giảng MCC · Bản xem thử không chấm</span>
+                  <span class="text-sm font-semibold">Mayo AI · Bản xem thử không chấm</span>
                 } @else if (q.isCorrect) {
                   <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
                     <app-icon name="check-circle" size="xs" />
@@ -416,7 +431,7 @@
 
               @if (q.feedback) {
                 <div class="space-y-1 text-sm">
-                  <h3 class="font-bold">{{ q.gradingSource === 'teacher' ? 'Nhận xét của giáo viên' : 'Nhận xét của Trợ giảng MCC' }}</h3>
+                  <h3 class="font-bold">{{ q.gradingSource === 'teacher' ? 'Nhận xét của giáo viên' : 'Nhận xét của Mayo AI' }}</h3>
                   <p class="whitespace-pre-wrap [overflow-wrap:anywhere]">{{ q.feedback }}</p>
                 </div>
               }

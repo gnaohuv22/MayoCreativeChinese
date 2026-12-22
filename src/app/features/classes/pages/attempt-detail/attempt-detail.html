@@ -27,6 +27,8 @@
         <div class="sm:text-right">
           @if (a.gradingPending) {
             <p class="text-2xl font-black text-brand-navy dark:text-white">Đang chấm</p>
+          } @else if (a.totalScoreEarned === null) {
+            <p class="text-xl font-black text-brand-navy dark:text-white">Chưa chấm tự luận</p>
           } @else {
             <p class="text-3xl font-black text-brand-navy tabular-nums dark:text-white">
               {{ a.totalScoreEarned }}<span class="text-base font-bold text-zinc-500 dark:text-zinc-400">/{{ a.totalScoreMax }}</span>
@@ -51,7 +53,7 @@
           @for (s of a.sectionResults; track $index) {
             <div>
               <dt class="text-xs text-zinc-600 dark:text-zinc-300">{{ s.title }}</dt>
-              <dd class="font-bold text-brand-navy tabular-nums dark:text-white">{{ s.gradingPending ? 'Đang chấm' : s.scoreEarned + '/' + s.maxScore }}</dd>
+              <dd class="font-bold text-brand-navy tabular-nums dark:text-white">{{ s.gradingPending ? 'Đang chấm' : s.scoreEarned === null ? 'Chưa chấm' : s.scoreEarned + '/' + s.maxScore }}</dd>
             </div>
           }
         </dl>
@@ -108,7 +110,7 @@
               }
               @if (q.feedback) {
                 <div class="sm:col-span-2">
-                  <dt class="text-xs text-zinc-600 dark:text-zinc-300">{{ q.gradingSource === 'teacher' ? 'Nhận xét của giáo viên' : 'Nhận xét của Trợ giảng MCC' }}</dt>
+                  <dt class="text-xs text-zinc-600 dark:text-zinc-300">{{ q.gradingSource === 'teacher' ? 'Nhận xét của giáo viên' : 'Nhận xét của Mayo AI' }}</dt>
                   <dd class="mt-0.5 whitespace-pre-wrap text-brand-navy [overflow-wrap:anywhere] dark:text-brand-text-dark">{{ q.feedback }}</dd>
                 </div>
               }

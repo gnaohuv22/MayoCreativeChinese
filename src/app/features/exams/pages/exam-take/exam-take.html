@@ -137,9 +137,16 @@
             <li>Đồng hồ đếm ngược sẽ bắt đầu chạy ngay khi bạn nhấn <strong>Bắt đầu làm bài</strong>.</li>
             <li>Hệ thống tự động lưu bài làm liên tục, bạn không lo mất dữ liệu nếu lỡ tải lại trang.</li>
             <li>Có thể sử dụng chức năng <strong>Gắn cờ (Flag)</strong> để đánh dấu câu hỏi cần xem lại trước khi nộp.</li>
-            <li>Khi hết giờ, hệ thống tự động nộp bài. {{ containsAiQuestions() ? 'Điểm sẽ cập nhật sau khi các câu tự luận được chấm.' : 'Bạn có thể xem điểm ngay sau khi nộp.' }}</li>
+            <li>Khi hết giờ, hệ thống tự động nộp bài. {{ quotaExhausted() ? 'Bạn vẫn xem được kết quả các câu có đáp án.' : containsAiQuestions() ? 'Điểm sẽ cập nhật sau khi các câu tự luận được chấm.' : 'Bạn có thể xem điểm ngay sau khi nộp.' }}</li>
           </ul>
         </div>
+
+        @if (containsAiQuestions() && quota(); as q) {
+          <app-exam-quota [quota]="q" [beforeExam]="true" />
+        }
+        @if (isFreeLearner() && !quotaExhausted()) {
+          <app-upgrade-banner moment="before" [quota]="quota()" />
+        }
 
         <!-- CTA Buttons -->
         <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-zinc-100 dark:border-white/5">
@@ -159,7 +166,7 @@
             class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-brand-pink to-brand-navy hover:opacity-95 text-white font-bold text-sm shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             <app-icon name="play" size="sm" />
-            <span>Bắt đầu làm bài thi</span>
+            <span>{{ quotaExhausted() ? 'Vẫn làm bài' : 'Bắt đầu làm bài thi' }}</span>
           </button>
           }
         </div>
@@ -809,6 +816,10 @@
               <app-icon name="sparkles" size="xs" customClass="shrink-0 mt-0.5" />
               <span>Bạn còn <strong>{{ totalQuestionCount() - answeredCount() }}</strong> câu hỏi chưa trả lời. Bạn vẫn muốn nộp bài chứ?</span>
             </div>
+          }
+
+          @if (quotaExhausted()) {
+            <p class="text-sm text-zinc-600 dark:text-zinc-300">Bạn đã hết hạn mức Mayo AI, nên các câu tự luận sẽ không được chấm.</p>
           }
 
           <div class="flex items-center gap-3">

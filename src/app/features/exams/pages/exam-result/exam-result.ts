@@ -13,6 +13,8 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ExamService } from '../../services/exam.service';
 import { ExamGradingService } from '../../services/exam-grading.service';
+import type { ExamQuota } from '../../models/exam-quota';
+import { UpgradeBannerComponent } from '../../components/upgrade-banner/upgrade-banner';
 import { AuthService } from '../../../../services/auth.service';
 import { SECTION_TYPE_LABELS, formatAnswer } from '../../models/exam.model';
 import type { ExamSubmission, QuestionGradeResult } from '../../models/exam.model';
@@ -25,7 +27,7 @@ type FilterType = 'all' | 'correct' | 'incorrect' | 'unanswered';
 @Component({
   selector: 'app-exam-result',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, AppIconComponent, HskBadgeComponent, NavHeaderComponent],
+  imports: [CommonModule, FormsModule, RouterLink, AppIconComponent, HskBadgeComponent, NavHeaderComponent, UpgradeBannerComponent],
   templateUrl: './exam-result.html',
   styleUrl: './exam-result.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,7 +35,7 @@ type FilterType = 'all' | 'correct' | 'incorrect' | 'unanswered';
 export class ExamResultComponent implements OnInit, OnDestroy {
   readonly sectionLabels = SECTION_TYPE_LABELS;
   readonly formatAnswer = formatAnswer;
-  readonly aiTooltip = 'Trợ giảng MCC chấm bằng AI, điểm chỉ để tham khảo và có thể sai. Chọn "Yêu cầu chấm lại" để giáo viên xem lại câu này.';
+  readonly aiTooltip = 'Điểm do Mayo AI chấm chỉ để tham khảo và có thể sai. Chọn "Yêu cầu chấm lại" để giáo viên xem lại câu này.';
   readonly tooltipQuestion = signal<string | null>(null);
   readonly reviewQuestion = signal<string | null>(null);
   readonly reviewReason = signal('');
@@ -55,6 +57,9 @@ export class ExamResultComponent implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly cdr = inject(ChangeDetectorRef);
 
+  readonly isFreeLearner = computed(() => this.auth.isLearner() && !this.auth.hasAccess('exams'));
+  readonly quota = signal<ExamQuota | null>(null);
+
   submission = signal<ExamSubmission | null>(null);
   isLoading = signal<boolean>(true);
   currentFilter = signal<FilterType>('all');
@@ -66,6 +71,8 @@ export class ExamResultComponent implements OnInit, OnDestroy {
     const waitingTeacher = questions.filter(q => q.gradingSource === 'pending' && q.reviewRequested).length;
     return { total: questions.length, done, waitingTeacher, percent: questions.length ? Math.round(done / questions.length * 100) : 0 };
   });
+  /** Số câu tự luận không được chấm vì hết hạn mức Mayo AI; có câu như vậy thì bài không có tổng điểm */
+  readonly ungradedCount = computed(() => this.submission()?.questionResults.filter(q => q.gradingSource === 'skipped').length ?? 0);
   readonly hasAiGrades = computed(() => this.submission()?.questionResults.some(q => q.gradingSource === 'ai') ?? false);
 
   // Computed: Lọc câu hỏi theo trạng thái
@@ -119,6 +126,9 @@ export class ExamResultComponent implements OnInit, OnDestroy {
   });
 
   ngOnInit() {
+    void this.auth.ready.then(async () => {
+      if (this.isFreeLearner()) this.quota.set(await this.grading.quota());
+    });
     this.route.queryParams.subscribe(params => {
       const subId = params['submissionId'];
       const examId = this.route.snapshot.paramMap.get('id');

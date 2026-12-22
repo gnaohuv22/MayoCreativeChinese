@@ -1,0 +1,21 @@
+<aside class="p-5 sm:p-6 rounded-2xl bg-brand-navy text-white dark:bg-white/10 dark:text-white border border-brand-navy dark:border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-4" aria-labelledby="upgrade-banner-title">
+  <div class="space-y-1 min-w-0">
+    <h3 id="upgrade-banner-title" class="text-base font-bold">{{ title() }}</h3>
+    <p class="text-sm text-white/85 dark:text-zinc-300 leading-relaxed">
+      @if (moment() === 'after') {
+        Đăng ký lớp học để được giáo viên MCC hướng dẫn, hoặc nâng cấp Mayo+ để mở thêm đề thi.
+      } @else if (moment() === 'ungraded') {
+        Nâng cấp Mayo+ hoặc đăng ký lớp học để những bài sau được Mayo AI chấm và nhận xét từng câu.
+      } @else {
+        Mayo+ và học viên lớp MCC được mở thêm đề thi.
+      }
+      @if (quota(); as q) {
+        Cả hai đều có {{ q.plus_limits.day }} lượt Mayo AI chấm mỗi ngày, {{ q.plus_limits.month }} lượt mỗi tháng.
+      }
+    </p>
+  </div>
+  <div class="flex flex-wrap gap-2 shrink-0">
+    <a [href]="unlockUrl" target="_blank" rel="noopener" class="mcc-btn mcc-btn-primary min-h-10">Nâng cấp Mayo+</a>
+    <a routerLink="/" fragment="courses" class="mcc-btn min-h-10 bg-white text-brand-navy hover:bg-zinc-100 dark:bg-white/15 dark:text-white dark:hover:bg-white/25">Đăng ký lớp học</a>
+  </div>
+</aside>

@@ -59,11 +59,12 @@ export class StudentService {
   }
 
   /** Lưu bài nộp lên tài khoản (chỉ học viên; nhân sự làm bài thì không lưu) */
+  /** Hết hạn mức Mayo AI thì vẫn nộp được, các câu AI không được chấm (allow_ungraded, migration 042) */
   /** staleExam: bài làm trỏ tới câu hỏi không còn trong đề (đề vừa được lưu lại trong trình sửa, câu hỏi đổi ID) */
   async submitAttempt(examId: string, answers: UserAnswers, timeSpentSeconds: number, submissionToken?: string): Promise<{ id?: string; error?: string; staleExam?: boolean }> {
     if (!this.auth.isLearner()) return {};
     const { data, error } = await this.supabase.rpc('submit_exam_attempt', {
-      p_attempt: { exam_id: examId, answers, time_spent_secs: timeSpentSeconds, submission_token: submissionToken },
+      p_attempt: { exam_id: examId, answers, time_spent_secs: timeSpentSeconds, submission_token: submissionToken, allow_ungraded: true },
     });
     if (error) console.error('submit_exam_attempt failed:', error);
     if (error?.code === '22023' && error.message === 'Invalid answers') {

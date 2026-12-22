@@ -9,6 +9,9 @@ import { scopeRoutes } from '../../../flashcards/utils/vocab-scope.util';
 import { findVocabCollection, vocabCollection } from '../../../flashcards/models/vocab-card.model';
 import { CollectionService } from '../../../collections/services/collection.service';
 import { StudentService } from '../../services/student.service';
+import { ExamGradingService } from '../../../exams/services/exam-grading.service';
+import type { ExamQuota } from '../../../exams/models/exam-quota';
+import { ExamQuotaComponent } from '../../../exams/components/exam-quota/exam-quota';
 import { RemoteProgressStore } from '../../../flashcards/services/remote-progress.store';
 import { CLASS_STATUS_LABELS, STAFF_ROLE_LABELS, STUDY_MODE_LABELS, type ClassAnnouncement, type ClassSuggestion, type ExamAttempt, type LearningSummary } from '../../models/class.model';
 import { formatDate, formatDateTime } from '../../utils/class-display.util';
@@ -22,7 +25,7 @@ import { ACCESS_MODULE_LABELS, UNLOCK_CONTACT_URL, type AccessModule } from '../
 @Component({
   selector: 'app-student-home',
   standalone: true,
-  imports: [RouterLink, NavHeaderComponent, AppIconComponent, HskBadgeComponent, RecoveryEmailComponent, DeviceListComponent],
+  imports: [RouterLink, NavHeaderComponent, AppIconComponent, HskBadgeComponent, RecoveryEmailComponent, DeviceListComponent, ExamQuotaComponent],
   templateUrl: './student-home.html',
   styleUrl: './student-home.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,6 +33,7 @@ import { ACCESS_MODULE_LABELS, UNLOCK_CONTACT_URL, type AccessModule } from '../
 export class StudentHomeComponent {
   protected readonly auth = inject(AuthService);
   private readonly studentService = inject(StudentService);
+  private readonly grading = inject(ExamGradingService);
   private readonly collectionService = inject(CollectionService);
   private readonly router = inject(Router);
   private readonly progressStore = inject(RemoteProgressStore);
@@ -64,6 +68,7 @@ export class StudentHomeComponent {
   readonly attempts = signal<ExamAttempt[]>([]);
   readonly loading = signal(true);
   readonly summary = signal<LearningSummary | null>(null);
+  readonly quota = signal<ExamQuota | null>(null);
   readonly devices = signal<DeviceList | null>(null);
   readonly removingDevice = signal<string | null>(null);
   readonly deviceError = signal<string | null>(null);
@@ -88,15 +93,17 @@ export class StudentHomeComponent {
 
   async load() {
     this.loading.set(true);
-    const [announcements, suggestions, attempts, devices, summary] = await Promise.all([
+    const [announcements, suggestions, attempts, devices, summary, quota] = await Promise.all([
       this.studentService.myAnnouncements(),
       this.studentService.mySuggestions(),
       this.studentService.myAttempts(),
       this.auth.myDevices(),
       this.studentService.myLearningSummary(),
+      this.grading.quota(),
       this.collectionService.loadVocab(),
     ]);
     this.summary.set(summary);
+    this.quota.set(quota);
     this.devices.set(devices);
     this.announcements.set(announcements);
     this.suggestions.set(suggestions);

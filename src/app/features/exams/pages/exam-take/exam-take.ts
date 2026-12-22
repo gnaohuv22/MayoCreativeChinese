@@ -15,6 +15,10 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ExamService } from '../../services/exam.service';
+import { ExamGradingService } from '../../services/exam-grading.service';
+import { exhaustedPeriod, type ExamQuota } from '../../models/exam-quota';
+import { ExamQuotaComponent } from '../../components/exam-quota/exam-quota';
+import { UpgradeBannerComponent } from '../../components/upgrade-banner/upgrade-banner';
 import { ThemeService } from '../../../../services/theme.service';
 import { AuthService } from '../../../../services/auth.service';
 import { ToastService } from '../../../../services/toast.service';
@@ -32,7 +36,7 @@ import { ThemeToggleComponent } from '../../../../components/shared/theme-toggle
 @Component({
   selector: 'app-exam-take',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, AppIconComponent, HskBadgeComponent, ThemeToggleComponent, OrderingAnswerComponent],
+  imports: [CommonModule, FormsModule, RouterLink, AppIconComponent, HskBadgeComponent, ThemeToggleComponent, OrderingAnswerComponent, ExamQuotaComponent, UpgradeBannerComponent],
   templateUrl: './exam-take.html',
   styleUrl: './exam-take.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,6 +54,7 @@ export class ExamTakeComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   protected readonly router = inject(Router);
   private readonly examService = inject(ExamService);
+  private readonly grading = inject(ExamGradingService);
   private readonly auth = inject(AuthService);
   private readonly studentService = inject(StudentService);
   private readonly toast = inject(ToastService);
@@ -62,6 +67,10 @@ export class ExamTakeComponent implements OnInit, OnDestroy {
   gradingUnavailable = signal(false);
   containsAiQuestions = computed(() =>
     this.exam()?.sections?.some(s => s.parts?.some(p => p.questions?.some(q => q.ai_grading))) ?? false);
+  /** Hạn mức Mayo AI của học viên (null = không áp dụng hoặc chưa đọc được) */
+  readonly quota = signal<ExamQuota | null>(null);
+  readonly quotaExhausted = computed(() => this.containsAiQuestions() && exhaustedPeriod(this.quota()) !== null);
+  readonly isFreeLearner = computed(() => this.auth.isLearner() && !this.auth.hasAccess('exams'));
   /** Đề người xem chưa làm được: class = chỉ học viên lớp, paid = cần cấp quyền, locked = sắp ra mắt */
   lockedAs = signal<'class' | 'paid' | 'locked' | null>(null);
   protected readonly unlockUrl = UNLOCK_CONTACT_URL;
@@ -192,6 +201,7 @@ export class ExamTakeComponent implements OnInit, OnDestroy {
         this.isLoading.set(false);
         return;
       }
+      if (this.auth.isLearner()) this.quota.set(await this.grading.quota());
       const durSecs = (data.duration_mins || 90) * 60;
       this.initialDurationSeconds.set(durSecs);
       this.timeRemainingSeconds.set(durSecs);
@@ -234,6 +244,13 @@ export class ExamTakeComponent implements OnInit, OnDestroy {
     if (document.visibilityState === 'visible' && this.isExamStarted() && this.timerInterval) {
       this.syncTimer();
     }
+    // Trang để mở qua giờ làm mới, hoặc vừa nộp bài ở tab khác
+    if (document.visibilityState === 'visible' && !this.isExamStarted() && this.quota()) void this.refreshQuota();
+  }
+
+  private async refreshQuota() {
+    const quota = await this.grading.quota();
+    if (quota) this.quota.set(quota);
   }
 
   @HostListener('window:keydown.escape')

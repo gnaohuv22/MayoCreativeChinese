@@ -211,7 +211,7 @@
       <div class="space-y-3 rounded-xl border border-brand-navy/15 p-3 dark:border-white/15">
         <label class="flex min-h-9 items-center gap-2 text-sm font-semibold text-brand-navy dark:text-white">
           <input type="checkbox" [(ngModel)]="question().ai_grading" class="size-4 accent-brand-pink" />
-          Bật AI chấm câu này
+          Bật Mayo AI chấm câu này
         </label>
         @if (question().ai_grading) {
           <label class="block space-y-1.5 text-xs font-semibold text-brand-navy dark:text-white">
@@ -230,7 +230,7 @@
           @if (questionType() === 'essay') {
             Đáp án tham khảo (tùy chọn):
           } @else if (questionType() === 'short_answer') {
-            Đáp án chuẩn / Tham khảo (để trống nếu chưa bật AI và chấp nhận câu trả lời bất kỳ):
+            Đáp án chuẩn / Tham khảo (để trống nếu chưa bật Mayo AI và chấp nhận câu trả lời bất kỳ):
           } @else {
             Đáp án chuẩn (Từ điền / Thứ tự sắp xếp / Chữ Hán):
           }
