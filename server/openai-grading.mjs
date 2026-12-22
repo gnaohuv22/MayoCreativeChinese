@@ -1,6 +1,7 @@
 // Chấm câu tự luận bằng OpenAI Responses API. Trả { score, feedback?, retry }:
 // score = null + retry = false nghĩa là chuyển câu này cho giáo viên. reason chỉ dùng để ghi log.
 
+import { ERROR_COST, countEssay, errorCosts, essayBarem, essayInstructions, essaySchema, quoted, realQuotes, scoreEssay, validEssayResult } from './essay-barem.mjs';
 import { wordsByHskLevel } from './hsk-words.mjs';
 
 export const DEFAULT_GRADING_MODEL = 'gpt-6-luna';
@@ -58,25 +59,11 @@ const INSTRUCTIONS = [
 ].join(' ');
 
 // Nhìn tranh, dùng từ cho sẵn đặt câu: bộ quy tắc A trong barem MCC bản 18/12/2026. Model chỉ báo những gì thấy, server tính điểm.
-// Barem cho khoảng (ví dụ 3–5%) thì lấy một số cố định trong khoảng, để cùng một bài luôn ra cùng điểm.
 const PICTURE_MISMATCH = { gender: 0.4, age: 0.3, count: 0.2, action: 0.3 };
-const PICTURE_ERRORS = { minor: 0.04, major: 0.09, word: 0.08, typo: 0.02, traditional: 0.02, not_chinese: 0.04 };
-const PICTURE_ERROR_MAX = { typo: 0.1, traditional: 0.05 };
 const PICTURE_AWKWARD = 0.12;
 const PICTURE_LABELS = {
   gender: 'sai giới tính nhân vật', age: 'sai độ tuổi/đối tượng', count: 'sai số lượng người/vật', action: 'sai hành động, đồ vật hoặc bối cảnh',
-  minor: 'lỗi ngữ pháp nhẹ', major: 'lỗi ngữ pháp nặng', word: 'dùng từ sai', typo: 'sai chữ Hán', traditional: 'dùng chữ phồn thể',
-  not_chinese: 'viết pinyin hoặc tiếng Việt thay chữ Hán',
 };
-const quoted = types => ({
-  type: 'array',
-  items: {
-    type: 'object',
-    properties: { type: { type: 'string', enum: types }, quote: { type: 'string' } },
-    required: ['type', 'quote'],
-    additionalProperties: false,
-  },
-});
 const PICTURE_SCHEMA = {
   type: 'object',
   properties: {
@@ -86,7 +73,7 @@ const PICTURE_SCHEMA = {
     mismatches: quoted(Object.keys(PICTURE_MISMATCH)),
     complete: { type: 'boolean' },
     only_names: { type: 'boolean' },
-    errors: quoted(Object.keys(PICTURE_ERRORS)),
+    errors: quoted(Object.keys(ERROR_COST)),
     feedback: { type: 'string', description: 'Nhận xét viết bằng tiếng Việt', pattern: '^Câu trả lời .+$' },
     sample: { type: 'string', description: 'Một câu mẫu tiếng Trung đúng với tranh, có dùng từ cho sẵn' },
   },
@@ -122,6 +109,8 @@ function examImage(url, origin) {
   return { type: 'input_image', image_url: parsed.href };
 }
 
+/** Barem làm tròn đến 0,5 điểm; câu đạt 100% luôn được đủ điểm dù điểm tối đa là số lẻ */
+const halfPoints = (percent, maxScore) => percent === 1 ? maxScore : Math.min(maxScore, Math.round(round(percent * maxScore) * 2) / 2);
 const round = value => Math.round(value * 100) / 100;
 
 /** Câu chỉ có tranh và một từ (HSK 3–4 phần viết): trả về từ cần dùng để đặt câu */
@@ -148,6 +137,13 @@ const LINKS = [
   /越来越|越[^，。]+越/u,
 ];
 
+/** Bài gần như chỉ có từ thấp hơn đề từ hai cấp trở lên: chưa tới 10% là từ ngang cấp hoặc thấp hơn một cấp */
+function tooSimple(job, words) {
+  const nearLevel = Object.entries(words).filter(([key]) => Number(key.match(/\d/)?.[0]) >= Math.min(job.hskLevel, 7) - 1);
+  const size = entries => entries.reduce((sum, [, list]) => sum + list.length, 0);
+  return size(nearLevel) < size(Object.entries(words)) * 0.1;
+}
+
 /** Các quy tắc không để model tự quyết, vì cùng một bài model có lúc chọn mức này, có lúc chọn mức kia. */
 function settleBand(band, job, words) {
   if (!'ABC'.includes(band)) return band;
@@ -156,10 +152,7 @@ function settleBand(band, job, words) {
   if (job.hskLevel === 1 || !essay) return 'FULL';
   if (band === 'A') return job.hskLevel >= 3 && LINKS.filter(link => link.test(job.answer)).length < 2 ? 'B' : 'A';
   if (job.hskLevel < 4 || !words) return band;
-  // B hay C tùy tỉ lệ từ ngang cấp hoặc thấp hơn đề một cấp
-  const nearLevel = Object.entries(words).filter(([key]) => Number(key.match(/\d/)?.[0]) >= Math.min(job.hskLevel, 7) - 1);
-  const size = entries => entries.reduce((sum, [, list]) => sum + list.length, 0);
-  return size(nearLevel) < size(Object.entries(words)) * 0.1 ? 'C' : 'B';
+  return tooSimple(job, words) ? 'C' : 'B';
 }
 
 /** Tính điểm câu nhìn tranh đặt câu theo barem. Trả phần trăm (0–1) và các dòng giải thích phần bị trừ. */
@@ -187,17 +180,12 @@ export function scorePicture(result, answer, hanCount, hskLevel) {
     notes.push(`${note} (−${Math.round(value * 100)}%)`);
   };
   if (result.word_use === 'awkward') deduct(PICTURE_AWKWARD, 'dùng từ cho sẵn còn gượng');
-  const real = list => [...new Map(list.filter(item => item.quote && answer.includes(item.quote)).map(item => [`${item.type}:${item.quote}`, item])).values()];
   if (result.related) {
     for (const type of Object.keys(PICTURE_MISMATCH)) {
-      if (real(result.mismatches).some(item => item.type === type)) deduct(PICTURE_MISMATCH[type], PICTURE_LABELS[type]);
+      if (realQuotes(result.mismatches, answer).some(item => item.type === type)) deduct(PICTURE_MISMATCH[type], PICTURE_LABELS[type]);
     }
   }
-  const errors = real(result.errors);
-  for (const type of Object.keys(PICTURE_ERRORS)) {
-    const quotes = errors.filter(error => error.type === type).map(error => `“${error.quote}”`);
-    if (quotes.length) deduct(Math.min(quotes.length * PICTURE_ERRORS[type], PICTURE_ERROR_MAX[type] ?? 1), `${PICTURE_LABELS[type]} ${quotes.join(', ')}`);
-  }
+  for (const { cost, note } of errorCosts(result.errors, answer)) deduct(cost, note);
   if (!/[。！？…][”’」』）]*$/u.test(answer.trim())) deduct(0.05, /[.!?]$/.test(answer.trim()) ? 'dùng dấu câu không phải tiếng Trung' : 'thiếu dấu câu cuối câu');
   else if (/\p{Script=Han}\s*[,.!?;:]/u.test(answer)) deduct(0.05, 'dùng dấu câu không phải tiếng Trung');
   // Trừ lỗi trước rồi mới áp mức trần (mục 2.2 của barem), nên câu đã bị giới hạn không bị trừ hai lần
@@ -251,9 +239,30 @@ async function gradePictureSentence(job, word, images, hanCount, options) {
     notes.length ? `Bị trừ: ${notes.join('; ')}.` : '',
     sample.includes(word) && letters(sample, /\p{Script=Han}/gu) > 0 ? `Câu mẫu: ${sample}` : '',
   ].filter(Boolean).join(' ').slice(0, FEEDBACK_MAX);
-  // Barem làm tròn đến 0,5 điểm; câu đạt 100% luôn được đủ điểm dù điểm tối đa là số lẻ
-  const score = percent === 1 ? job.maxScore : Math.min(job.maxScore, Math.round(round(percent * job.maxScore) * 2) / 2);
-  return { score, feedback, retry: false, detail: { picture: result.picture, notes } };
+  return { score: halfPoints(percent, job.maxScore), feedback, retry: false, detail: { picture: result.picture, notes } };
+}
+
+async function gradeEssay(job, set, images, options) {
+  const { content, instructions, stimulus } = job.question;
+  const source = [content, stimulus, instructions].filter(Boolean).join('\n');
+  const size = countEssay(job.answer, source);
+  const zero = reason => ({ score: 0, feedback: `Bài viết chưa được tính điểm vì ${reason}.`, retry: false, detail: { set: set.id, notes: [reason] } });
+  if (letters(job.answer, /\p{Script=Han}/gu) === 0) return zero('không có câu tiếng Trung');
+  if (size.allCopied) return zero('chỉ chép lại đề');
+  // Câu tóm tắt mà không có bài đọc lẫn ý chính thì không có gì để đối chiếu, chuyển cho giáo viên
+  if (set.source && !images.length && !job.rubric && letters(source, /\p{Script=Han}/gu) < 200) return failed(false, 'no_passage');
+  const words = wordsByHskLevel(job.answer, job.hskVersion);
+  const payload = { level: `HSK ${job.hskLevel}`, prompt: content, instructions, passage: stimulus,
+    ...(set.source && job.rubric && { key_points: job.rubric }), answer: job.answer };
+  const { result, error } = await askModel(options, essayInstructions(set), essaySchema(set),
+    [...images, { type: 'input_text', text: JSON.stringify(payload) }]);
+  if (error) return error;
+  if (!validEssayResult(set, result)) return failed(true, `invalid_result (barem ${set.id})`);
+  if (isChinese(result.feedback)) return failed(true, 'chinese_feedback');
+  const { percent, notes } = scoreEssay(set, result, job.answer, size, !!words && tooSimple(job, words));
+  const tail = ` Bài được tính ${size.count} chữ.${notes.length ? ` Bị trừ: ${notes.join('; ')}.` : ''}`.slice(0, FEEDBACK_MAX - 300);
+  const feedback = result.feedback.trim().slice(0, FEEDBACK_MAX - tail.length) + tail;
+  return { score: halfPoints(percent, job.maxScore), feedback, retry: false, detail: { set: set.id, notes } };
 }
 
 export async function gradeWrittenAnswer(job, { origin, model, apiKey, fetcher }) {
@@ -269,6 +278,8 @@ export async function gradeWrittenAnswer(job, { origin, model, apiKey, fetcher }
   const word = pictureWord(job.question, images.length > 0);
   // Tiêu chí riêng của giáo viên vẫn được ưu tiên hơn barem chung
   if (word && !job.rubric) return gradePictureSentence(job, word, images, hanCount, { model, apiKey, fetcher });
+  const set = essayBarem(job, images.length > 0);
+  if (set) return gradeEssay(job, set, images, { model, apiKey, fetcher });
   const words = wordsByHskLevel(job.answer, job.hskVersion);
   const payload = {
     level: `HSK ${job.hskLevel}`,
