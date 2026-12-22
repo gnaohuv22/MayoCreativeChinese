@@ -257,7 +257,7 @@
                         <td class="px-3 py-3">{{ a.exam?.title }}</td>
                         <td class="px-3 py-3 whitespace-nowrap">
                           @if (a.score == null) {
-                            <span class="text-xs font-semibold">Đang chấm</span>
+                            <span class="text-xs font-semibold">{{ a.grading_pending ? 'Đang chấm' : 'Chưa chấm tự luận' }}</span>
                           } @else {
                             <span class="font-bold" [class]="scoreClass({ score: +a.score, passing: a.passing_score == null ? null : +a.passing_score })">{{ a.score }}</span><span class="text-zinc-400">/{{ a.total_score }}</span>
                           }

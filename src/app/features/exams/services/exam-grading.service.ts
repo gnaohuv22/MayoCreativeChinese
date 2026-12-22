@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { getSupabase } from '../../../services/supabase.client';
+import type { ExamQuota } from '../models/exam-quota';
 import type { ExamSubmission, QuestionGradeResult } from '../models/exam.model';
 
 export interface ExamReview {
@@ -26,6 +27,13 @@ export class ExamGradingService {
   async result(attemptId: string, examId: string) {
     const { data, error } = await this.supabase.rpc('my_ai_exam_result', { p_attempt_id: attemptId, p_exam_id: examId });
     return { result: data as ExamSubmission | null, error: !!error };
+  }
+
+  /** null: không phải học viên, hoặc chưa đọc được (server vẫn kiểm tra khi nộp) */
+  async quota(): Promise<ExamQuota | null> {
+    const { data, error } = await this.supabase.rpc('my_exam_quota');
+    if (error) console.error('Exam quota failed:', error);
+    return (data as ExamQuota | null) ?? null;
   }
 
   async requestReview(attemptId: string, questionId: string, reason: string) {

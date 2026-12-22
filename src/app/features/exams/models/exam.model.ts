@@ -233,7 +233,7 @@ export interface QuestionGradeResult {
   maxScore: number;
   explanation?: string | null;
   aiEnabled?: boolean;
-  gradingSource?: 'objective' | 'pending' | 'ai' | 'teacher';
+  gradingSource?: 'objective' | 'pending' | 'ai' | 'teacher' | 'skipped';
   feedback?: string | null;
   reviewRequested?: boolean;
   partImageUrl?: string | null;
@@ -243,7 +243,8 @@ export interface QuestionGradeResult {
 export interface SectionScoreResult {
   sectionType: SectionType;
   title: string;
-  scoreEarned: number;
+  /** null: phần có câu không được chấm vì hết hạn mức Mayo AI */
+  scoreEarned: number | null;
   maxScore: number;
   totalQuestions: number;
   correctQuestions: number;

@@ -75,7 +75,8 @@ export class AttemptDetailComponent {
   scoreLabel(q: QuestionGradeResult): string {
     if (this.isUnknown(q)) return 'Không có dữ liệu';
     if (q.gradingSource === 'pending') return q.reviewRequested ? 'Chờ giáo viên chấm' : 'Đang chấm';
-    const source = q.gradingSource === 'ai' ? 'Trợ giảng MCC · ' : q.gradingSource === 'teacher' ? 'Giáo viên chấm · ' : '';
+    if (q.gradingSource === 'skipped') return 'Hết hạn mức Mayo AI, chưa chấm';
+    const source = q.gradingSource === 'ai' ? 'Mayo AI · ' : q.gradingSource === 'teacher' ? 'Giáo viên chấm · ' : '';
     return `${source}${q.scoreEarned ?? 0}/${q.maxScore} điểm`;
   }
 
