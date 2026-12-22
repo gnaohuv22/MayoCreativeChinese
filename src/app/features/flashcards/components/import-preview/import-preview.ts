@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy, computed, input, output, signal, effect } from '@angular/core';
-import { VOCAB_COLLECTIONS } from '../../models/vocab-card.model';
+import { vocabCollection } from '../../models/vocab-card.model';
 import type { ValidatedImportRow, VocabCollection } from '../../models/vocab-card.model';
 
 @Component({
@@ -35,8 +35,8 @@ export class ImportPreviewComponent {
   validCount = computed(() => this.rows().filter(r => r.status === 'valid').length);
   duplicateCount = computed(() => this.rows().filter(r => r.status === 'duplicate').length);
   sameHanziCount = computed(() => this.rows().filter(r => r.sameHanziMatches?.length).length);
-  grouping = computed(() => VOCAB_COLLECTIONS[this.collection()].grouping);
-  collectionLabel = computed(() => VOCAB_COLLECTIONS[this.collection()].shortLabel);
+  grouping = computed(() => vocabCollection(this.collection()).grouping);
+  collectionLabel = computed(() => vocabCollection(this.collection()).shortLabel);
   errorCount = computed(() => this.rows().filter(r => r.status === 'error').length);
   selectedCount = computed(() => this.selectedIndices().size);
 

@@ -28,10 +28,12 @@
         </h1>
 
         <p class="text-white/80 text-xs sm:text-sm leading-relaxed">
-          @if (isTopic()) {
+          @if (config().key === 'supplement') {
             Từ vựng mới cần bổ sung khi chuyển từ HSK 2.0 lên HSK 3.0, gom theo chủ đề để học theo ngữ cảnh.
-          } @else {
+          } @else if (config().key === 'hsk3') {
             Hệ thống từ vựng HSK 3.0 được chia theo từng bài học của giáo trình, giúp học viên tiếp thu từ ngữ theo ngữ cảnh một cách tự nhiên và có hệ thống.
+          } @else {
+            {{ config().subtitle }}
           }
         </p>
 

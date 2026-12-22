@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { db } from '../db/progress.db';
-import { VOCAB_COLLECTIONS, vocabWordKey } from '../models/vocab-card.model';
+import { vocabCollection, vocabWordKey } from '../models/vocab-card.model';
 import type { CardProgress, LevelStats, HskVersion, VocabCard } from '../models/vocab-card.model';
 import { AuthService } from '../../../services/auth.service';
 import { RemoteProgressStore } from './remote-progress.store';
@@ -19,7 +19,7 @@ function acceptsLegacy(card: ProgressCardRef): boolean {
 
 /** Thẻ thuộc bộ tích luỹ: cùng 1 từ có mặt lại ở mọi cấp sau, mỗi cấp 1 id riêng */
 function sharesAcrossLevels(card: ProgressCardRef): boolean {
-  return card.id != null && !!card.pinyin && !!VOCAB_COLLECTIONS[card.collection ?? 'hsk2']?.cumulative;
+  return card.id != null && !!card.pinyin && !!vocabCollection(card.collection ?? 'hsk2')?.cumulative;
 }
 
 /** Tiến độ đang hiện cho thẻ là của cùng từ ở cấp khác (chưa có bản ghi riêng) */
@@ -124,7 +124,7 @@ export class ProgressService {
   private async addSharedProgress(cards: ProgressCardRef[], map: Map<string, CardProgress>): Promise<Map<string, CardProgress>> {
     const pending = cards.filter(c => sharesAcrossLevels(c) && !map.has(progressKey(c)));
     if (pending.length === 0) return map;
-    const versions = new Set(pending.map(c => VOCAB_COLLECTIONS[c.collection ?? 'hsk2'].version));
+    const versions = new Set(pending.map(c => vocabCollection(c.collection ?? 'hsk2').version));
     const sid = await this.studentId();
     const records = (sid ? [...(await this.remote.all(sid)).values()] : await db.progress.toArray())
       .filter(p => p.cardId != null && (!p.hskVersion || versions.has(p.hskVersion)));

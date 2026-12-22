@@ -8,8 +8,9 @@ import { ToastService } from '../../../../services/toast.service';
 import { AppIconComponent } from '../../../../components/shared/icon/app-icon';
 import { VISIBILITY_LABELS, type ContentVisibility } from '../../../../components/shared/visibility/content-visibility';
 import { CourseService } from '../../../courses/services/course.service';
-import { VOCAB_COLLECTIONS, VOCAB_COLLECTION_KEYS, parseLevelParam, type VocabCollection } from '../../../flashcards/models/vocab-card.model';
+import { vocabCollection, vocabCollections, parseLevelParam, type VocabCollection } from '../../../flashcards/models/vocab-card.model';
 import { VocabService, levelVisibility, type VocabVisibilityMap } from '../../../flashcards/services/vocab.service';
+import { CollectionService } from '../../../collections/services/collection.service';
 import { ClassService } from '../../services/class.service';
 import { ClassFormComponent } from '../../components/class-form/class-form';
 import { StudentTableComponent } from '../../components/student-table/student-table';
@@ -53,6 +54,7 @@ export class ClassDetailComponent {
   protected readonly auth = inject(AuthService);
   private readonly classService = inject(ClassService);
   private readonly vocabService = inject(VocabService);
+  private readonly collectionService = inject(CollectionService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
@@ -70,7 +72,8 @@ export class ClassDetailComponent {
   protected readonly statusClass = classStatusClass;
   protected readonly formatDate = formatDate;
   protected readonly formatDateTime = formatDateTime;
-  protected readonly collections = VOCAB_COLLECTION_KEYS.map(k => ({ key: k, label: VOCAB_COLLECTIONS[k].shortLabel }));
+  /** Bộ đang ẩn không gợi ý được: học viên không mở được */
+  protected readonly collections = computed(() => vocabCollections().filter(c => c.visible));
   protected readonly vocabLabel = vocabSuggestionLabel;
 
   /** Quay lại từ trang bài làm thì mở đúng tab Kết quả. */
@@ -109,9 +112,10 @@ export class ClassDetailComponent {
 
   // Gợi ý
   readonly examToSuggest = signal('');
-  readonly vocabCollection = signal<VocabCollection>('hsk2');
+  private readonly pickedCollection = signal<VocabCollection | null>(null);
+  readonly vocabCollection = computed(() => this.pickedCollection() ?? this.collections()[0]?.key ?? '');
   readonly vocabParam = signal('');
-  readonly vocabParams = computed(() => VOCAB_COLLECTIONS[this.vocabCollection()].levelParams);
+  readonly vocabParams = computed(() => vocabCollection(this.vocabCollection()).levelParams);
   readonly unsuggestedExams = computed(() => {
     const taken = new Set(this.suggestions().map(s => s.exam_id));
     return this.exams().filter(e => !taken.has(e.id));
@@ -184,6 +188,7 @@ export class ClassDetailComponent {
         this.toast.error('Không tải được mức hiển thị từ vựng. Vui lòng tải lại trang.');
         return new Map() as Awaited<ReturnType<VocabService['getVisibility']>>;
       }),
+      this.collectionService.loadVocab(),
     ]);
     this.suggestions.set(suggestions);
     this.exams.set(exams);
@@ -326,7 +331,7 @@ export class ClassDetailComponent {
   }
 
   setVocabCollection(col: VocabCollection) {
-    this.vocabCollection.set(col);
+    this.pickedCollection.set(col);
     this.vocabParam.set('');
   }
 
@@ -356,7 +361,7 @@ export class ClassDetailComponent {
   }
 
   levelLabel(col: VocabCollection, param: string): string {
-    return `${VOCAB_COLLECTIONS[col].levelPrefix} ${param}`;
+    return `${vocabCollection(col).levelPrefix} ${param}`;
   }
 
   visibilityChipClass(v: ContentVisibility): string {

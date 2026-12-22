@@ -9,7 +9,7 @@ import { ComingSoonBadgeComponent } from '../../../../components/shared/badge/co
 import { StaffOnlyBadgeComponent } from '../../../../components/shared/visibility/staff-only-badge';
 import { AccessBadgeComponent } from '../../../../components/shared/visibility/access-badge';
 import { UNLOCK_CONTACT_URL, accountLock, isLockedAccess, type AccountLock } from '../../../../components/shared/visibility/content-visibility';
-import { ADVANCED_LEVEL_PARAM, VOCAB_COLLECTIONS, parseLevelParam } from '../../models/vocab-card.model';
+import { ADVANCED_LEVEL_PARAM, vocabCollection, parseLevelParam } from '../../models/vocab-card.model';
 import type { VocabCollection, VocabScope } from '../../models/vocab-card.model';
 import { scopeLevelLabel, scopeRoutes } from '../../utils/vocab-scope.util';
 
@@ -55,21 +55,14 @@ export class VocabLevelPickerComponent implements OnInit {
     6: '六级', 7: '七级', 8: '八级', 9: '九级', [ADVANCED_LEVEL_PARAM]: '高等 (七—九级)',
   };
 
-  private readonly SUBTITLES: Record<VocabCollection, string> = {
-    hsk2: 'Theo tiêu chuẩn đánh giá năng lực 6 cấp cũ (HSK 1 - HSK 6)',
-    hsk3: 'Chuẩn 9 cấp độ theo bài học của giáo trình NEW HSK 3.0',
-    combined: 'Từ sơ cấp 1 đến cao cấp 9 theo Tiêu chuẩn phân cấp trình độ giáo dục Trung văn quốc tế',
-    supplement: 'Từ vựng cần học thêm khi chuyển từ HSK 2.0 lên HSK 3.0, chia theo chủ đề',
-  };
-
   protected readonly unlockUrl = UNLOCK_CONTACT_URL;
   private readonly auth = inject(AuthService);
   /** Khách chưa đăng nhập: nội dung Mayo+ mời đăng nhập trước */
   readonly signedIn = computed(() => this.auth.isLearner() || this.auth.isStaff());
 
   async ngOnInit() {
-    this.route.data.subscribe(async data => {
-      const col = (data['collection'] as VocabCollection) || 'hsk2';
+    this.route.paramMap.subscribe(async params => {
+      const col = params.get('collection') ?? '';
       this.collection.set(col);
       await this.initCollection(col);
     });
@@ -78,9 +71,9 @@ export class VocabLevelPickerComponent implements OnInit {
   async initCollection(col: VocabCollection) {
     this.loading.set(true);
     this.loadFailed.set(false);
-    const config = VOCAB_COLLECTIONS[col];
+    const config = vocabCollection(col);
     this.title.set(config.title);
-    this.subtitle.set(this.SUBTITLES[col]);
+    this.subtitle.set(config.subtitle);
 
     try {
       const [counts, access, hasProgress] = await Promise.all([
@@ -131,16 +124,18 @@ export class VocabLevelPickerComponent implements OnInit {
     }
   }
 
+  protected readonly config = computed(() => vocabCollection(this.collection()));
+
   /** Nhãn nút học chính */
   studyLabel(): string {
-    const grouping = VOCAB_COLLECTIONS[this.collection()].grouping;
+    const grouping = this.config().grouping;
     if (grouping === 'lesson') return 'Chọn bài học';
     if (grouping === 'topic') return 'Chọn chủ đề';
     return 'Học Flashcard';
   }
 
   shortLabel(): string {
-    return VOCAB_COLLECTIONS[this.collection()].shortLabel;
+    return this.config().shortLabel;
   }
 
   levelLabel(param: string): string {

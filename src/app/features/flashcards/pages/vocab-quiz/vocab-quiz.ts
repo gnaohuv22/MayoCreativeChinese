@@ -6,8 +6,8 @@ import { SpeakButtonComponent } from '../../components/speak-button/speak-button
 import { VocabService } from '../../services/vocab.service';
 import { ProgressService } from '../../services/progress.service';
 import { SpeechService } from '../../services/speech.service';
-import { VOCAB_COLLECTIONS } from '../../models/vocab-card.model';
-import type { VocabCard, VocabCollection, VocabScope } from '../../models/vocab-card.model';
+import { vocabCollection } from '../../models/vocab-card.model';
+import type { VocabCard, VocabScope } from '../../models/vocab-card.model';
 import { scopeFromRoute, scopeRoutes, scopeTitle } from '../../utils/vocab-scope.util';
 import { QUIZ_OPTION_COUNT, QUIZ_TYPES, QUIZ_TYPE_LABELS, buildQuiz } from '../../utils/quiz.util';
 import type { QuizQuestion, QuizType } from '../../utils/quiz.util';
@@ -73,8 +73,7 @@ export class VocabQuizComponent implements OnInit {
 
   ngOnInit() {
     this.route.paramMap.subscribe(async params => {
-      const collection = (this.route.snapshot.data['collection'] as VocabCollection) || 'hsk2';
-      this.scope.set(scopeFromRoute(collection, params));
+      this.scope.set(scopeFromRoute(params));
       this.phase.set('setup');
       await this.loadCards();
     });
@@ -137,7 +136,7 @@ export class VocabQuizComponent implements OnInit {
     } else {
       // Trả lời sai → đánh dấu "Khó" để hiện trong bộ lọc "Cần ôn lại" của flashcard
       this.progressService
-        .updateConfidence(q.card, 1, VOCAB_COLLECTIONS[this.scope().collection].version)
+        .updateConfidence(q.card, 1, vocabCollection(this.scope().collection).version)
         .catch(err => console.error('Failed to save quiz progress', err));
     }
   }

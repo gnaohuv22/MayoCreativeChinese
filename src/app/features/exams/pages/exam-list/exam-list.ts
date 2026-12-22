@@ -3,7 +3,9 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ExamService } from '../../services/exam.service';
-import type { Exam, HskVersion } from '../../models/exam.model';
+import type { Exam } from '../../models/exam.model';
+import { CollectionService } from '../../../collections/services/collection.service';
+import { COLLECTION_COLORS } from '../../../collections/models/collection.model';
 import { ExamCardComponent } from '../../components/exam-card/exam-card';
 import { AppIconComponent } from '../../../../components/shared/icon/app-icon';
 import { NavHeaderComponent } from '../../../../components/shared/nav-header/nav-header';
@@ -23,9 +25,10 @@ import { StudentService } from '../../../classes/services/student.service';
 export class ExamListComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly examService = inject(ExamService);
+  private readonly collectionService = inject(CollectionService);
   private readonly auth = inject(AuthService);
 
-  /** Đề công khai + nội bộ (cả 2 phiên bản) — lọc phía client để đếm theo cấp */
+  /** Đề công khai + nội bộ (mọi bộ đề) — lọc phía client để đếm theo cấp */
   private listedExams = signal<Exam[]>([]);
   private readonly studentService = inject(StudentService);
   private viewer = signal<ContentViewer>({ staff: false, student: false });
@@ -44,38 +47,45 @@ export class ExamListComponent implements OnInit {
   isLoading = signal<boolean>(true);
   loadFailed = signal(false);
 
-  // Grouped by version first (HSK 2.0 vs HSK 3.0)
-  selectedVersion = signal<HskVersion>('2.0');
+  /** Bộ đang chọn; null = bộ đầu tiên có đề làm được */
+  private readonly pickedCollection = signal<string | null>(null);
   selectedLevel = signal<number | 'all'>('all');
 
-  versionCount = computed(() => {
+  /** Các bộ đề kèm số đề làm được */
+  collections = computed(() => {
     const all = this.allExams();
-    return {
-      '2.0': all.filter(e => e.hsk_version === '2.0').length,
-      '3.0': all.filter(e => e.hsk_version === '3.0').length,
-    };
+    return this.collectionService.visibleExamCollections().map(c => ({
+      ...c,
+      badgeClass: COLLECTION_COLORS[c.color].badge,
+      count: all.filter(e => e.collection === c.key).length,
+    }));
   });
 
-  /** Phiên bản còn lại — gợi ý khi phiên bản đang chọn chưa có đề */
-  otherVersion = computed<HskVersion>(() => (this.selectedVersion() === '2.0' ? '3.0' : '2.0'));
+  selected = computed(() => {
+    const list = this.collections();
+    return list.find(c => c.key === this.pickedCollection()) ?? list.find(c => c.count > 0) ?? list.at(0) ?? null;
+  });
+
+  /** Bộ khác đang có đề — gợi ý khi bộ đang chọn chưa có đề */
+  alternative = computed(() => this.collections().find(c => c.count > 0 && c.key !== this.selected()?.key) ?? null);
 
   availableLevels = computed<{ level: number; label: string; count: number }[]>(() => {
-    const ver = this.selectedVersion();
-    const ofVersion = this.allExams().filter(e => e.hsk_version === ver);
-    const levels = ver === '2.0' ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 7, 8, 9];
-    const prefix = ver === '2.0' ? 'HSK' : 'NEW HSK';
-    return levels.map(i => ({
-      level: i,
-      label: `${prefix} ${i}`,
-      count: ofVersion.filter(e => e.hsk_level === i).length,
+    const col = this.selected();
+    if (!col) return [];
+    const inCollection = this.allExams().filter(e => e.collection === col.key);
+    const prefix = col.hsk_version === '2.0' ? 'HSK' : 'NEW HSK';
+    return col.levels.map(level => ({
+      level,
+      label: `${prefix} ${level}`,
+      count: inCollection.filter(e => e.hsk_level === level).length,
     }));
   });
 
   /** Đề làm được trước, đề "Sắp ra mắt" xếp sau */
   exams = computed(() => {
-    const ver = this.selectedVersion();
+    const key = this.selected()?.key;
     const lvl = this.selectedLevel();
-    const list = this.listedExams().filter(e => e.hsk_version === ver && (lvl === 'all' || e.hsk_level === lvl));
+    const list = this.listedExams().filter(e => e.collection === key && (lvl === 'all' || e.hsk_level === lvl));
     const locked = (e: Exam) => (isLockedAccess(this.accessOf(e)) ? 1 : 0);
     return list.sort((a, b) => locked(a) - locked(b));
   });
@@ -94,6 +104,7 @@ export class ExamListComponent implements OnInit {
         this.loadFailed.set(true);
         return [];
       }),
+      this.collectionService.loadExams(),
       this.auth.ready.then(async () => {
         this.viewer.set(this.auth.viewer('exams'));
         this.signedIn.set(this.auth.isStaff() || this.auth.isLearner());
@@ -104,16 +115,11 @@ export class ExamListComponent implements OnInit {
       }),
     ]);
     this.listedExams.set(data);
-    // Mở sẵn phiên bản có đề nếu phiên bản mặc định còn trống
-    const counts = this.versionCount();
-    if (counts[this.selectedVersion()] === 0 && counts['3.0'] > 0) {
-      this.selectedVersion.set('3.0');
-    }
     this.isLoading.set(false);
   }
 
-  setVersion(ver: HskVersion) {
-    this.selectedVersion.set(ver);
+  setCollection(key: string) {
+    this.pickedCollection.set(key);
     this.selectedLevel.set('all');
   }
 

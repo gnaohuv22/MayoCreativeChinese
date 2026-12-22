@@ -1,15 +1,16 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router, Routes } from '@angular/router';
-import { VOCAB_COLLECTIONS, parseLevelParam } from './models/vocab-card.model';
-import type { VocabCollection } from './models/vocab-card.model';
+import { CanActivateFn, CanMatchFn, Router, Routes } from '@angular/router';
+import { findVocabCollection, parseLevelParam } from './models/vocab-card.model';
+import type { VocabGrouping } from './models/vocab-card.model';
+import { CollectionService } from '../collections/services/collection.service';
 import { VocabService } from './services/vocab.service';
 import { isLockedAccess } from '../../components/shared/visibility/content-visibility';
 
 /** Cấp không hợp lệ / bản nháp / nội bộ / chưa có dữ liệu mở bằng link → về trang chọn cấp (hiện "Sắp ra mắt") */
 const levelOpenGuard: CanActivateFn = async route => {
-  const collection = route.data['collection'] as VocabCollection;
+  const collection = route.paramMap.get('collection') ?? '';
   const router = inject(Router);
-  const config = VOCAB_COLLECTIONS[collection];
+  const config = findVocabCollection(collection);
   if (!config) {
     return router.createUrlTree(['/flashcards']);
   }
@@ -56,57 +57,61 @@ const list = () =>
 const quiz = () =>
   import('./pages/vocab-quiz/vocab-quiz').then(m => m.VocabQuizComponent);
 
-/** Bộ không chia nhỏ: chọn cấp → flashcard / bảng / trắc nghiệm */
-function flatCollection(collection: VocabCollection): Routes {
-  const data = { collection };
-  return [
-    { path: collection, loadComponent: levelPicker, data },
-    { path: `${collection}/:level`, loadComponent: study, data, canActivate: [levelOpenGuard] },
-    { path: `${collection}/:level/list`, loadComponent: list, data, canActivate: [levelOpenGuard] },
-    { path: `${collection}/:level/quiz`, loadComponent: quiz, data, canActivate: [levelOpenGuard] },
-  ];
+/** Bộ có thật (đã nạp danh sách bộ) và đúng cách chia nhóm của nhánh route */
+function collectionMatch(...groupings: VocabGrouping[]): CanMatchFn {
+  return async (_route, segments) => {
+    await inject(CollectionService).loadVocab();
+    const config = findVocabCollection(segments[0]?.path);
+    return !!config && groupings.includes(config.grouping);
+  };
 }
 
-/** Bộ chia theo bài học / chủ đề: chọn cấp → chọn nhóm → flashcard / trắc nghiệm */
-function groupedCollection(collection: VocabCollection, groupSegment: 'lesson' | 'topic'): Routes {
-  const data = { collection };
-  const group = `${collection}/:level/${groupSegment}/:${groupSegment}`;
-  const canActivate = [levelOpenGuard];
-  return [
-    { path: collection, loadComponent: levelPicker, data },
-    { path: `${collection}/:level`, loadComponent: groupPicker, data, canActivate },
-    { path: `${collection}/:level/all`, loadComponent: study, data, canActivate },
-    { path: `${collection}/:level/all/quiz`, loadComponent: quiz, data, canActivate },
-    { path: group, loadComponent: study, data, canActivate },
-    { path: `${group}/quiz`, loadComponent: quiz, data, canActivate },
-    { path: `${collection}/:level/list`, loadComponent: list, data, canActivate },
-  ];
-}
+const canActivate = [levelOpenGuard];
 
 export const flashcardRoutes: Routes = [
-  // Hub trung tâm — 4 bộ sưu tập độc lập
+  // Hub trung tâm — danh sách bộ sưu tập
   {
     path: '',
+    pathMatch: 'full',
     loadComponent: () =>
       import('./pages/flashcard-hub/flashcard-hub').then(m => m.FlashcardHubComponent),
   },
 
-  // 1. Từ vựng HSK 2.0 (HSK 1 - 6)
-  ...flatCollection('hsk2'),
-  // 2. Từ vựng HSK 3.0 (NEW HSK 1 - 9, chia theo bài học)
-  ...groupedCollection('hsk3', 'lesson'),
-  // 3. Từ vựng HSK 1 - 9 (7-9 gộp)
-  ...flatCollection('combined'),
-  // 4. Từ vựng bổ sung HSK 2.0 → 3.0 (HSK 3 - 6, chia theo chủ đề)
-  ...groupedCollection('supplement', 'topic'),
+  // Địa chỉ cũ
+  { path: 'manage', redirectTo: '/admin/vocab', pathMatch: 'full' },
+  { path: 'hsk/:level', redirectTo: 'combined/:level', pathMatch: 'full' },
 
-  // Legacy route redirect
+  { path: ':collection', loadComponent: levelPicker, canMatch: [collectionMatch(null, 'lesson', 'topic')] },
+
+  // Bộ không chia nhỏ: chọn cấp → flashcard / bảng / trắc nghiệm
   {
-    path: 'hsk/:level',
-    redirectTo: 'combined/:level',
-    pathMatch: 'full',
+    path: ':collection/:level',
+    canMatch: [collectionMatch(null)],
+    canActivate,
+    children: [
+      { path: '', pathMatch: 'full', loadComponent: study },
+      { path: 'list', loadComponent: list },
+      { path: 'quiz', loadComponent: quiz },
+    ],
   },
 
-  // Địa chỉ cũ của trang quản lý
-  { path: 'manage', redirectTo: '/admin/vocab', pathMatch: 'full' },
+  // Bộ chia theo bài học / chủ đề: chọn cấp → chọn nhóm → flashcard / trắc nghiệm
+  {
+    path: ':collection/:level',
+    canMatch: [collectionMatch('lesson', 'topic')],
+    canActivate,
+    children: [
+      { path: '', pathMatch: 'full', loadComponent: groupPicker },
+      { path: 'all', loadComponent: study },
+      { path: 'all/quiz', loadComponent: quiz },
+      { path: 'lesson/:lesson', loadComponent: study },
+      { path: 'lesson/:lesson/quiz', loadComponent: quiz },
+      { path: 'topic/:topic', loadComponent: study },
+      { path: 'topic/:topic/quiz', loadComponent: quiz },
+      { path: 'list', loadComponent: list },
+    ],
+  },
+
+  // Bộ đã xoá / đang ẩn
+  { path: '**', redirectTo: '/flashcards' },
 ];

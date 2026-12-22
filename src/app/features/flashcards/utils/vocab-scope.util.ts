@@ -1,17 +1,18 @@
 import type { ParamMap } from '@angular/router';
-import { VOCAB_COLLECTIONS, parseLevelParam } from '../models/vocab-card.model';
+import { ADVANCED_LEVELS, ADVANCED_LEVEL_PARAM, findVocabCollection, vocabCollection, parseLevelParam } from '../models/vocab-card.model';
 import type { HskVersion, VocabCollection, VocabScope } from '../models/vocab-card.model';
 
 /** Tham số route cho nhóm "chưa phân chủ đề" (tên chủ đề rỗng không đưa lên URL được) */
 export const NO_TOPIC_PARAM = '_';
 
-/** Đọc phạm vi từ vựng từ route: data.collection + :level (+ :lesson / :topic) */
-export function scopeFromRoute(collection: VocabCollection, params: ParamMap): VocabScope {
+/** Đọc phạm vi từ vựng từ route: :collection + :level (+ :lesson / :topic) */
+export function scopeFromRoute(params: ParamMap): VocabScope {
+  const collection = params.get('collection') ?? '';
   const lesson = params.get('lesson');
   const topic = params.get('topic');
   return {
     collection,
-    levelParam: params.get('level') || VOCAB_COLLECTIONS[collection].levelParams[0],
+    levelParam: params.get('level') || vocabCollection(collection).levelParams[0],
     lesson: lesson != null ? Number(lesson) : null,
     topic: topic != null ? (topic === NO_TOPIC_PARAM ? '' : topic) : null,
   };
@@ -23,26 +24,22 @@ export function scopeLevels(scope: VocabScope): number[] {
 
 /** "NEW HSK 3", "HSK 7-9" */
 export function scopeLevelLabel(scope: Pick<VocabScope, 'collection' | 'levelParam'>): string {
-  return `${VOCAB_COLLECTIONS[scope.collection].levelPrefix} ${scope.levelParam}`;
+  return `${vocabCollection(scope.collection).levelPrefix} ${scope.levelParam}`;
 }
 
 /**
- * Nhãn cấp hiển thị cho thẻ từ vựng:
- * - Combined cấp 7..9: "HSK 7-9"
- * - HSK 3.0 (collection hsk3): "NEW HSK n"
- * - Các bộ khác: "HSK n"
+ * Nhãn cấp hiển thị cho thẻ từ vựng: tiền tố của bộ + cấp ("NEW HSK 3"); bộ gộp cao cấp: "HSK 7-9".
+ * Thẻ không rõ bộ → theo phiên bản.
  */
 export function vocabCardLevelLabel(card: {
   collection?: VocabCollection;
   hsk_level: number;
   hsk_version?: HskVersion;
 }): string {
-  if (card.collection === 'combined' && card.hsk_level >= 7) {
-    return 'HSK 7-9';
-  }
-  const isHsk3 = card.collection === 'hsk3' || (card.hsk_version === '3.0' && card.collection !== 'combined' && card.collection !== 'supplement');
-  const prefix = isHsk3 ? 'NEW HSK' : 'HSK';
-  return `${prefix} ${card.hsk_level}`;
+  const config = findVocabCollection(card.collection);
+  if (!config) return `${card.hsk_version === '3.0' ? 'NEW HSK' : 'HSK'} ${card.hsk_level}`;
+  const merged = ADVANCED_LEVELS.includes(card.hsk_level) && config.levelParams.includes(ADVANCED_LEVEL_PARAM);
+  return `${config.levelPrefix} ${merged ? ADVANCED_LEVEL_PARAM : card.hsk_level}`;
 }
 
 /** Tên nhóm đang chọn: "Bài 3", "Chủ đề: Gia đình", hoặc null nếu học cả cấp */
@@ -57,8 +54,8 @@ export function scopeTitle(scope: VocabScope): string {
   const group = scopeGroupLabel(scope);
   const level = scopeLevelLabel(scope);
   if (group) return `${level} — ${group}`;
-  if (VOCAB_COLLECTIONS[scope.collection].grouping) return `${level} (Tất cả)`;
-  return `${level} (${VOCAB_COLLECTIONS[scope.collection].shortLabel})`;
+  if (vocabCollection(scope.collection).grouping) return `${level} (Tất cả)`;
+  return `${level} (${vocabCollection(scope.collection).shortLabel})`;
 }
 
 export interface ScopeRoutes {
@@ -73,7 +70,7 @@ export interface ScopeRoutes {
 /** Các đường dẫn liên quan tới 1 phạm vi (flashcard / trắc nghiệm / bảng / quay lại) */
 export function scopeRoutes(scope: VocabScope): ScopeRoutes {
   const { collection, levelParam } = scope;
-  const grouping = VOCAB_COLLECTIONS[collection].grouping;
+  const grouping = vocabCollection(collection).grouping;
   const base = ['/flashcards', collection, levelParam];
   const list = [...base, 'list'];
 

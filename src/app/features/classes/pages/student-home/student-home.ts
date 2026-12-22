@@ -6,7 +6,8 @@ import { AppIconComponent } from '../../../../components/shared/icon/app-icon';
 import { HskBadgeComponent } from '../../../../components/shared/badge/hsk-badge';
 import { CourseService } from '../../../courses/services/course.service';
 import { scopeRoutes } from '../../../flashcards/utils/vocab-scope.util';
-import { VOCAB_COLLECTIONS } from '../../../flashcards/models/vocab-card.model';
+import { findVocabCollection, vocabCollection } from '../../../flashcards/models/vocab-card.model';
+import { CollectionService } from '../../../collections/services/collection.service';
 import { StudentService } from '../../services/student.service';
 import { RemoteProgressStore } from '../../../flashcards/services/remote-progress.store';
 import { CLASS_STATUS_LABELS, STAFF_ROLE_LABELS, STUDY_MODE_LABELS, type ClassAnnouncement, type ClassSuggestion, type ExamAttempt, type LearningSummary } from '../../models/class.model';
@@ -29,6 +30,7 @@ import { ACCESS_MODULE_LABELS, UNLOCK_CONTACT_URL, type AccessModule } from '../
 export class StudentHomeComponent {
   protected readonly auth = inject(AuthService);
   private readonly studentService = inject(StudentService);
+  private readonly collectionService = inject(CollectionService);
   private readonly router = inject(Router);
   private readonly progressStore = inject(RemoteProgressStore);
 
@@ -67,7 +69,7 @@ export class StudentHomeComponent {
   readonly deviceError = signal<string | null>(null);
 
   readonly examSuggestions = computed(() => this.suggestions().filter(s => s.kind === 'exam' && s.exam));
-  readonly vocabSuggestions = computed(() => this.suggestions().filter(s => s.kind === 'vocab' && s.collection));
+  readonly vocabSuggestions = computed(() => this.suggestions().filter(s => s.kind === 'vocab' && findVocabCollection(s.collection)));
   /** exam_id → điểm cao nhất */
   readonly bestScores = computed(() => {
     const map = new Map<string, number>();
@@ -92,6 +94,7 @@ export class StudentHomeComponent {
       this.studentService.myAttempts(),
       this.auth.myDevices(),
       this.studentService.myLearningSummary(),
+      this.collectionService.loadVocab(),
     ]);
     this.summary.set(summary);
     this.devices.set(devices);
@@ -126,7 +129,7 @@ export class StudentHomeComponent {
   vocabRoute(s: ClassSuggestion): string[] {
     // Bộ chia bài / chủ đề → trang chọn bài; bộ phẳng → vào flashcard (giống trang chọn cấp)
     const routes = scopeRoutes({ collection: s.collection!, levelParam: vocabSuggestionParam(s) });
-    return VOCAB_COLLECTIONS[s.collection!].grouping ? routes.back : routes.study;
+    return vocabCollection(s.collection!).grouping ? routes.back : routes.study;
   }
 
   passed(a: ExamAttempt): boolean | null {

@@ -20,7 +20,7 @@
       <div class="relative z-10 max-w-2xl space-y-2">
         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-white/15 text-white backdrop-blur-md">
           <app-icon name="academic" size="xs" />
-          <span>{{ collection() === 'hsk3' ? 'Chuẩn HSK 3.0 Mới' : 'Hệ thống Từ vựng HSK' }}</span>
+          <span>{{ config().grouping === 'lesson' && config().version === '3.0' ? 'Chuẩn HSK 3.0 Mới' : 'Hệ thống Từ vựng HSK' }}</span>
         </span>
         <h1 class="font-display font-black text-2xl sm:text-4xl tracking-tight text-white">
           {{ title() }}
@@ -109,7 +109,7 @@
                   <span>{{ studyLabel() }}</span>
                 </a>
 
-                @if (collection() === 'hsk2' || collection() === 'combined') {
+                @if (!config().grouping) {
                   <a [routerLink]="item.quizRoute"
                      class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-brand-navy/15 dark:border-white/15 bg-brand-navy/5 dark:bg-white/5 text-brand-navy dark:text-white hover:border-brand-pink/40 hover:text-brand-pink transition-all"
                      title="Luyện tập trắc nghiệm" aria-label="Luyện tập trắc nghiệm">

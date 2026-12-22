@@ -4,7 +4,7 @@
     <div class="pb-6 border-b border-brand-navy/10 dark:border-white/10">
       <h1 class="text-2xl sm:text-3xl font-black text-brand-navy dark:text-white tracking-tight font-display">Quản lý từ vựng</h1>
       <p class="text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 mt-1">
-        Thêm từ, nhập hàng loạt từ Excel và chỉnh sửa kho từ vựng của 4 bộ flashcard.
+        Thêm từ, nhập hàng loạt từ Excel và chỉnh sửa kho từ vựng của các bộ flashcard.
       </p>
     </div>
     
@@ -128,7 +128,7 @@
           <div class="space-y-2">
             <label class="block text-sm font-bold text-brand-navy/80 dark:text-brand-text-dark/90">Bộ từ vựng *</label>
             <select [ngModel]="newCollection()" (ngModelChange)="setNewCollection($event)" class="w-full rounded-2xl border border-brand-navy/15 dark:border-white/15 bg-white/80 dark:bg-brand-dark p-3.5 focus:ring-2 focus:ring-brand-pink/30 focus:border-brand-pink outline-none transition-all cursor-pointer text-brand-navy dark:text-white font-medium">
-              @for (c of collections; track c.key) {
+              @for (c of collections(); track c.key) {
                 <option [value]="c.key">{{ c.title }}</option>
               }
             </select>
@@ -141,7 +141,7 @@
               }
             </select>
           </div>
-          @if (newCollection() === 'hsk3') {
+          @if (groupingOf(newCollection()) === 'lesson') {
             <div class="grid grid-cols-3 gap-3">
               <div class="space-y-2">
                 <label class="block text-sm font-bold text-brand-navy/80 dark:text-brand-text-dark/90">Bài số</label>
@@ -152,7 +152,7 @@
                 <input type="text" [ngModel]="newLessonTitle()" (ngModelChange)="newLessonTitle.set($event)" placeholder="vd: Bài 1: Lời chào" class="w-full rounded-2xl border border-brand-navy/15 dark:border-white/15 bg-white/80 dark:bg-brand-dark p-3.5 focus:ring-2 focus:ring-brand-pink/30 focus:border-brand-pink outline-none transition-all text-brand-navy dark:text-white">
               </div>
             </div>
-          } @else if (newCollection() === 'supplement') {
+          } @else if (groupingOf(newCollection()) === 'topic') {
             <div class="space-y-2">
               <label class="block text-sm font-bold text-brand-navy/80 dark:text-brand-text-dark/90">Chủ đề</label>
               <input type="text" [ngModel]="newTopic()" (ngModelChange)="newTopic.set($event)" placeholder="vd: Mua sắm" class="w-full rounded-2xl border border-brand-navy/15 dark:border-white/15 bg-white/80 dark:bg-brand-dark p-3.5 focus:ring-2 focus:ring-brand-pink/30 focus:border-brand-pink outline-none transition-all text-brand-navy dark:text-white">
@@ -234,7 +234,7 @@
             <h3 class="font-bold text-sm text-brand-navy dark:text-white">Import vào bộ từ vựng</h3>
           </div>
           <div class="flex flex-wrap gap-2">
-            @for (c of collections; track c.key) {
+            @for (c of collections(); track c.key) {
               <button type="button" (click)="setImportCollection(c.key)" [disabled]="importing()"
                       [class.bg-brand-pink]="importCollection() === c.key"
                       [class.text-white]="importCollection() === c.key"
@@ -317,7 +317,7 @@
               (ngModelChange)="setBrowseCollection($event)"
               class="px-3.5 py-2 rounded-2xl text-xs font-bold border border-brand-navy/15 dark:border-white/15 bg-white dark:bg-brand-dark text-brand-navy dark:text-white outline-none cursor-pointer">
               <option value="all">Tất cả bộ từ vựng</option>
-              @for (c of collections; track c.key) {
+              @for (c of collections(); track c.key) {
                 <option [value]="c.key">{{ c.shortLabel }}</option>
               }
             </select>
@@ -445,7 +445,7 @@
                             [(ngModel)]="editingForm.collection"
                             class="w-full px-2 py-1.5 rounded-xl border border-brand-pink bg-white dark:bg-brand-dark text-brand-navy dark:text-white text-xs font-bold focus:outline-none"
                           >
-                            @for (c of collections; track c.key) {
+                            @for (c of collections(); track c.key) {
                               <option [value]="c.key">{{ c.shortLabel }}</option>
                             }
                           </select>
@@ -457,10 +457,10 @@
                               <option [ngValue]="lvl">HSK {{ lvl }}</option>
                             }
                           </select>
-                          @if (editingForm.collection === 'hsk3') {
+                          @if (groupingOf(editingForm.collection) === 'lesson') {
                             <input type="number" min="1" [(ngModel)]="editingForm.lesson_number" placeholder="Bài"
                                    class="w-full px-2 py-1.5 rounded-xl border border-brand-pink bg-white dark:bg-brand-dark text-brand-navy dark:text-white text-xs focus:outline-none" />
-                          } @else if (editingForm.collection === 'supplement') {
+                          } @else if (groupingOf(editingForm.collection) === 'topic') {
                             <input type="text" [(ngModel)]="editingForm.topic" placeholder="Chủ đề"
                                    class="w-full px-2 py-1.5 rounded-xl border border-brand-pink bg-white dark:bg-brand-dark text-brand-navy dark:text-white text-xs focus:outline-none" />
                           }

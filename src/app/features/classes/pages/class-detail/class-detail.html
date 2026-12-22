@@ -164,8 +164,8 @@
               <h2 class="font-display font-bold flex items-center gap-2"><app-icon name="book-open" size="sm" /> Từ vựng</h2>
               <div class="flex flex-wrap gap-2">
                 <select [ngModel]="vocabCollection()" (ngModelChange)="setVocabCollection($event)" class="mcc-input !w-auto" aria-label="Bộ từ vựng">
-                  @for (col of collections; track col.key) {
-                    <option [value]="col.key">{{ col.label }}</option>
+                  @for (col of collections(); track col.key) {
+                    <option [value]="col.key">{{ col.shortLabel }}</option>
                   }
                 </select>
                 <select [ngModel]="vocabParam()" (ngModelChange)="vocabParam.set($event)" class="mcc-input !w-auto flex-1" aria-label="Cấp">

@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { getSupabase, sessionError, writeErrorMessage } from '../../../services/supabase.client';
-import { VOCAB_COLLECTIONS, collectionLevels, parseLevelParam, vocabEntryKey, vocabHanziKey, vocabWordKey } from '../models/vocab-card.model';
+import { vocabCollection, collectionLevels, parseLevelParam, vocabEntryKey, vocabHanziKey, vocabWordKey } from '../models/vocab-card.model';
 import type { VocabCard, VocabCollection, VocabGroupInfo, VocabScope } from '../models/vocab-card.model';
 import type { ExistingVocabKeys } from '../utils/file-parser.util';
 import { NO_TOPIC_PARAM, scopeLevels } from '../utils/vocab-scope.util';
@@ -208,49 +208,35 @@ export class VocabService {
     return result;
   }
 
-  /** Toàn bộ số từ theo từng cấp cho cả 4 bộ, gom trong 1 query và cache chung */
-  async getAllLevelCounts(): Promise<Record<VocabCollection, Map<number, number>>> {
-    const { allCounts, ok } = await this.cache.get('counts:all', async () => {
+  /** Số từ theo từng cấp của mọi bộ (bộ chưa có từ không có trong Map), gom trong 1 query và cache chung */
+  async getAllLevelCounts(): Promise<Map<VocabCollection, Map<number, number>>> {
+    const { counts, ok } = await this.cache.get('counts:all', async () => {
       // Đếm sẵn trên server (migration 025), RLS vẫn áp dụng
       const { data, error } = await this.supabase.rpc('vocab_level_counts');
       if (error) console.error('Vocab count failed:', error);
-      const rows = (data ?? []) as { collection: VocabCollection; hsk_level: number; cards: number }[];
-      const ok = !error;
-      const allCounts: Record<VocabCollection, Map<number, number>> = {
-        hsk2: new Map(),
-        hsk3: new Map(),
-        combined: new Map(),
-        supplement: new Map(),
-      };
-      for (const r of rows) {
-        if (!r.collection || !allCounts[r.collection]) continue;
-        const m = allCounts[r.collection];
-        m.set(r.hsk_level, (m.get(r.hsk_level) ?? 0) + Number(r.cards));
+      const counts = new Map<VocabCollection, Map<number, number>>();
+      for (const r of (data ?? []) as { collection: VocabCollection; hsk_level: number; cards: number }[]) {
+        const levels = counts.get(r.collection) ?? new Map<number, number>();
+        levels.set(r.hsk_level, Number(r.cards));
+        counts.set(r.collection, levels);
       }
-      return { allCounts, ok };
+      return { counts, ok: !error };
     }, r => r.ok);
     if (!ok) throw new Error('Không tải được số từ vựng');
-
-    return {
-      hsk2: new Map(allCounts.hsk2),
-      hsk3: new Map(allCounts.hsk3),
-      combined: new Map(allCounts.combined),
-      supplement: new Map(allCounts.supplement),
-    };
+    return new Map([...counts].map(([key, levels]) => [key, new Map(levels)]));
   }
 
   /** Số từ theo từng cấp của 1 bộ (dùng chung kết quả từ getAllLevelCounts) */
   async getLevelCounts(collection: VocabCollection): Promise<Map<number, number>> {
-    const all = await this.getAllLevelCounts();
-    return all[collection] ? new Map(all[collection]) : new Map();
+    return (await this.getAllLevelCounts()).get(collection) ?? new Map();
   }
 
   /**
-   * Danh sách nhóm trong 1 cấp: bài học (HSK 3.0) hoặc chủ đề (Bổ sung).
+   * Danh sách nhóm trong 1 cấp: bài học hoặc chủ đề.
    * Từ chưa gán bài / chủ đề gom vào nhóm cuối cùng.
    */
   async getGroups(scope: VocabScope): Promise<VocabGroupInfo[]> {
-    const grouping = VOCAB_COLLECTIONS[scope.collection].grouping;
+    const grouping = vocabCollection(scope.collection).grouping;
     if (!grouping) return [];
     const base: VocabScope = { collection: scope.collection, levelParam: scope.levelParam };
 
@@ -363,7 +349,7 @@ export class VocabService {
 
     if (error) {
       if (error.code === '23505') {
-        return { success: false, error: `Từ "${card.hanzi}" (${card.pinyin} — ${card.meaning}) đã có trong ${VOCAB_COLLECTIONS[card.collection].shortLabel} cấp ${card.hsk_level}` };
+        return { success: false, error: `Từ "${card.hanzi}" (${card.pinyin} — ${card.meaning}) đã có trong ${vocabCollection(card.collection).shortLabel} cấp ${card.hsk_level}` };
       }
       return { success: false, error: writeErrorMessage(error) };
     }
@@ -484,6 +470,6 @@ export class VocabService {
 
   /** hsk_version luôn đi theo bộ (giữ cột cũ đồng bộ) */
   private withVersion<T extends { collection: VocabCollection }>(card: T): T & { hsk_version: string } {
-    return { ...card, hsk_version: VOCAB_COLLECTIONS[card.collection].version };
+    return { ...card, hsk_version: vocabCollection(card.collection).version };
   }
 }

@@ -6,8 +6,8 @@ import { VocabService } from '../../services/vocab.service';
 import { ProgressService, progressKey } from '../../services/progress.service';
 import { SpeechService } from '../../services/speech.service';
 import { AppIconComponent } from '../../../../components/shared/icon/app-icon';
-import { VOCAB_COLLECTIONS } from '../../models/vocab-card.model';
-import type { VocabCard, CardProgress, VocabCollection, VocabScope } from '../../models/vocab-card.model';
+import { vocabCollection } from '../../models/vocab-card.model';
+import type { VocabCard, CardProgress, VocabScope } from '../../models/vocab-card.model';
 import { scopeFromRoute, scopeLevelLabel, scopeRoutes, scopeTitle } from '../../utils/vocab-scope.util';
 
 type StudyFilter = 'all' | 'unmastered' | 'new' | 'hard' | 'bookmarked';
@@ -77,8 +77,7 @@ export class FlashcardStudyComponent implements OnInit {
 
   async ngOnInit() {
     this.route.paramMap.subscribe(async params => {
-      const collection = (this.route.snapshot.data['collection'] as VocabCollection) || 'hsk2';
-      this.scope.set(scopeFromRoute(collection, params));
+      this.scope.set(scopeFromRoute(params));
       await this.loadCards();
     });
   }
@@ -129,7 +128,7 @@ export class FlashcardStudyComponent implements OnInit {
   }
 
   private get version() {
-    return VOCAB_COLLECTIONS[this.scope().collection].version;
+    return vocabCollection(this.scope().collection).version;
   }
 
   flipCard() {

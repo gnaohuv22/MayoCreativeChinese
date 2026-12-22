@@ -5,9 +5,10 @@ import { ImportPreviewComponent } from '../../components/import-preview/import-p
 import { DuplicateConfirmComponent, type DuplicateHanziItem } from '../../components/duplicate-confirm/duplicate-confirm';
 import { AppIconComponent } from '../../../../components/shared/icon/app-icon';
 import { VocabVisibilityComponent } from '../../components/vocab-visibility/vocab-visibility';
+import { CollectionService } from '../../../collections/services/collection.service';
 import { ToastService } from '../../../../services/toast.service';
 import { AuthService } from '../../../../services/auth.service';
-import { VOCAB_COLLECTIONS, VOCAB_COLLECTION_KEYS, collectionLevels, vocabEntryKey } from '../../models/vocab-card.model';
+import { findVocabCollection, vocabCollection, vocabCollections, collectionLevels, vocabEntryKey } from '../../models/vocab-card.model';
 import type { ParsedImportRow, VocabCard, ValidatedImportRow, VocabCollection } from '../../models/vocab-card.model';
 import { parseFile, validateRows } from '../../utils/file-parser.util';
 import { downloadCsvTemplate, downloadXlsxTemplate, exportAsJson } from '../../utils/template-generator.util';
@@ -34,6 +35,7 @@ export class FlashcardManageComponent implements OnInit {
   protected readonly vocabCardLevelLabel = vocabCardLevelLabel;
   protected readonly Math = Math;
   private vocabService = inject(VocabService);
+  private readonly collectionService = inject(CollectionService);
   private toastService = inject(ToastService);
   private readonly auth = inject(AuthService);
   protected readonly canCreate = computed(() => this.auth.can('content.create'));
@@ -42,8 +44,8 @@ export class FlashcardManageComponent implements OnInit {
 
   activeTab = signal<'add' | 'import' | 'browse' | 'visibility'>(this.auth.can('content.create') ? 'add' : 'browse');
 
-  /** 4 bộ từ vựng độc lập */
-  readonly collections = VOCAB_COLLECTION_KEYS.map(key => VOCAB_COLLECTIONS[key]);
+  /** Mọi bộ từ vựng, kể cả bộ đang ẩn */
+  readonly collections = vocabCollections;
   readonly allLevels = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
   dupDialog = signal<DupDialogState | null>(null);
@@ -115,8 +117,16 @@ export class FlashcardManageComponent implements OnInit {
     return this.filteredBrowseCards().slice(start, start + size);
   });
 
-  ngOnInit() {
+  async ngOnInit() {
     this.loadBrowseCards();
+    await this.collectionService.loadVocab();
+    const first = this.collections()[0]?.key;
+    if (first && !findVocabCollection(this.newCollection())) this.setNewCollection(first);
+    if (first && !findVocabCollection(this.importCollection())) await this.setImportCollection(first);
+  }
+
+  groupingOf(collection: VocabCollection) {
+    return vocabCollection(collection).grouping;
   }
 
   levelsOf(collection: VocabCollection | 'all'): number[] {
@@ -124,7 +134,7 @@ export class FlashcardManageComponent implements OnInit {
   }
 
   collectionLabel(collection: VocabCollection | null | undefined): string {
-    return VOCAB_COLLECTIONS[collection || 'hsk2'].shortLabel;
+    return vocabCollection(collection || 'hsk2').shortLabel;
   }
 
   // === Add Methods ===
@@ -146,15 +156,16 @@ export class FlashcardManageComponent implements OnInit {
     }
 
     const collection = this.newCollection();
+    const grouping = this.groupingOf(collection);
     const card: NewVocabCard = {
       collection,
       hanzi,
       pinyin,
       meaning,
       hsk_level: Number(this.newLevel()),
-      lesson_number: collection === 'hsk3' && this.newLessonNumber() ? Number(this.newLessonNumber()) : null,
-      lesson_title: collection === 'hsk3' ? this.newLessonTitle().trim() || null : null,
-      topic: collection === 'supplement' ? this.newTopic().trim() || null : null,
+      lesson_number: grouping === 'lesson' && this.newLessonNumber() ? Number(this.newLessonNumber()) : null,
+      lesson_title: grouping === 'lesson' ? this.newLessonTitle().trim() || null : null,
+      topic: grouping === 'topic' ? this.newTopic().trim() || null : null,
       example: cleanMultiline(this.newExample()),
       example_pinyin: cleanMultiline(this.newExamplePinyin()),
       example_meaning: cleanMultiline(this.newExampleMeaning()),
@@ -323,6 +334,7 @@ export class FlashcardManageComponent implements OnInit {
 
   private async runImport(rows: ValidatedImportRow[]) {
     const collection = this.importCollection();
+    const grouping = this.groupingOf(collection);
     this.importing.set(true);
     try {
       const cards: NewVocabCard[] = rows.map(r => ({
@@ -331,9 +343,9 @@ export class FlashcardManageComponent implements OnInit {
         pinyin: r.row.pinyin,
         meaning: r.row.meaning,
         hsk_level: r.row.hsk_level,
-        lesson_number: collection === 'hsk3' ? r.row.lesson_number ?? null : null,
-        lesson_title: collection === 'hsk3' ? r.row.lesson_title ?? null : null,
-        topic: collection === 'supplement' ? r.row.topic ?? null : null,
+        lesson_number: grouping === 'lesson' ? r.row.lesson_number ?? null : null,
+        lesson_title: grouping === 'lesson' ? r.row.lesson_title ?? null : null,
+        topic: grouping === 'topic' ? r.row.topic ?? null : null,
         example: r.row.example ?? null,
         example_pinyin: r.row.example_pinyin ?? null,
         example_meaning: r.row.example_meaning ?? null,
@@ -525,8 +537,8 @@ export class FlashcardManageComponent implements OnInit {
       pinyin: f.pinyin.trim(),
       meaning: f.meaning.trim(),
       hsk_level: Number(f.hsk_level),
-      lesson_number: f.collection === 'hsk3' && f.lesson_number ? Number(f.lesson_number) : null,
-      topic: f.collection === 'supplement' ? f.topic.trim() || null : null,
+      lesson_number: this.groupingOf(f.collection) === 'lesson' && f.lesson_number ? Number(f.lesson_number) : null,
+      topic: this.groupingOf(f.collection) === 'topic' ? f.topic.trim() || null : null,
       example: cleanMultiline(f.example),
       example_pinyin: cleanMultiline(f.example_pinyin),
       example_meaning: cleanMultiline(f.example_meaning),

@@ -37,91 +37,58 @@
       <div class="absolute right-12 top-8 text-8xl opacity-10 select-none font-display">HSK</div>
     </div>
 
-    <!-- TÁI CẤU TRÚC: CHỌN PHIÊN BẢN (HSK 2.0 vs HSK 3.0) -->
+    <!-- CHỌN BỘ ĐỀ -->
     <div class="space-y-4">
 
-      <!-- Version Big Tabs -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <!-- TAB HSK 2.0 -->
-        <button
-          type="button"
-          (click)="setVersion('2.0')"
-          [class.border-brand-pink]="selectedVersion() === '2.0'"
-          [class.bg-white]="selectedVersion() === '2.0'"
-          [class.dark:bg-white/10]="selectedVersion() === '2.0'"
-          [class.shadow-md]="selectedVersion() === '2.0'"
-          [class.border-brand-navy/10]="selectedVersion() !== '2.0'"
-          [class.dark:border-white/10]="selectedVersion() !== '2.0'"
-          [class.bg-white/60]="selectedVersion() !== '2.0'"
-          [class.dark:bg-white/5]="selectedVersion() !== '2.0'"
-          class="p-4 sm:p-5 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-center justify-between gap-3"
-        >
-          <div class="space-y-1">
-            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span class="px-2 py-0.5 rounded text-[10px] font-black whitespace-nowrap bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 uppercase">
-                Tiêu chuẩn
-              </span>
-              <h3 class="font-display font-black text-lg text-brand-navy dark:text-white whitespace-nowrap">
-                Thi Thử HSK 2.0
-              </h3>
-              @if (!isLoading() && !loadFailed() && versionCount()['2.0'] === 0) {
-                <app-coming-soon-badge />
+        @for (col of collections(); track col.key) {
+          @let active = selected()?.key === col.key;
+          <button
+            type="button"
+            (click)="setCollection(col.key)"
+            [attr.aria-pressed]="active"
+            [class.border-brand-pink]="active"
+            [class.bg-white]="active"
+            [class.dark:bg-white/10]="active"
+            [class.shadow-md]="active"
+            [class.border-brand-navy/10]="!active"
+            [class.dark:border-white/10]="!active"
+            [class.bg-white/60]="!active"
+            [class.dark:bg-white/5]="!active"
+            class="p-4 sm:p-5 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-center justify-between gap-3"
+          >
+            <div class="space-y-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                @if (col.badge) {
+                  <span class="px-2 py-0.5 rounded text-[10px] font-black whitespace-nowrap border uppercase {{ col.badgeClass }}">
+                    {{ col.badge }}
+                  </span>
+                }
+                <h3 class="font-display font-black text-lg text-brand-navy dark:text-white break-words min-w-0">
+                  {{ col.title }}
+                </h3>
+                @if (!isLoading() && !loadFailed() && col.count === 0) {
+                  <app-coming-soon-badge />
+                }
+              </div>
+              @if (col.subtitle) {
+                <p class="text-xs text-brand-navy/60 dark:text-white/60">{{ col.subtitle }}</p>
               }
             </div>
-            <p class="text-xs text-brand-navy/60 dark:text-white/60">
-              Hệ thống 6 cấp độ truyền thống: HSK 1 → HSK 6
-            </p>
-          </div>
-          <div class="shrink-0 w-8 h-8 rounded-full flex items-center justify-center transition-colors"
-               [class.bg-brand-pink]="selectedVersion() === '2.0'"
-               [class.text-white]="selectedVersion() === '2.0'"
-               [class.bg-brand-navy/5]="selectedVersion() !== '2.0'"
-               [class.text-brand-navy/40]="selectedVersion() !== '2.0'">
-            <app-icon name="check" size="xs" />
-          </div>
-        </button>
-
-        <!-- TAB HSK 3.0 -->
-        <button
-          type="button"
-          (click)="setVersion('3.0')"
-          [class.border-brand-pink]="selectedVersion() === '3.0'"
-          [class.bg-white]="selectedVersion() === '3.0'"
-          [class.dark:bg-white/10]="selectedVersion() === '3.0'"
-          [class.shadow-md]="selectedVersion() === '3.0'"
-          [class.border-brand-navy/10]="selectedVersion() !== '3.0'"
-          [class.dark:border-white/10]="selectedVersion() !== '3.0'"
-          [class.bg-white/60]="selectedVersion() !== '3.0'"
-          [class.dark:bg-white/5]="selectedVersion() !== '3.0'"
-          class="p-4 sm:p-5 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-center justify-between gap-3"
-        >
-          <div class="space-y-1">
-            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span class="px-2 py-0.5 rounded text-[10px] font-black whitespace-nowrap bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 uppercase">
-                Mới nhất
-              </span>
-              <h3 class="font-display font-black text-lg text-brand-navy dark:text-white whitespace-nowrap">
-                Thi Thử HSK 3.0
-              </h3>
-              @if (!isLoading() && !loadFailed() && versionCount()['3.0'] === 0) {
-                <app-coming-soon-badge />
-              }
+            <div class="shrink-0 w-8 h-8 rounded-full flex items-center justify-center transition-colors"
+                 [class.bg-brand-pink]="active"
+                 [class.text-white]="active"
+                 [class.bg-brand-navy/5]="!active"
+                 [class.dark:bg-white/10]="!active"
+                 [class.text-brand-navy/40]="!active"
+                 [class.dark:text-white/40]="!active">
+              <app-icon name="check" size="xs" />
             </div>
-            <p class="text-xs text-brand-navy/60 dark:text-white/60">
-              Chuẩn 9 cấp độ mới: NEW HSK 1 → NEW HSK 9
-            </p>
-          </div>
-          <div class="shrink-0 w-8 h-8 rounded-full flex items-center justify-center transition-colors"
-               [class.bg-brand-pink]="selectedVersion() === '3.0'"
-               [class.text-white]="selectedVersion() === '3.0'"
-               [class.bg-brand-navy/5]="selectedVersion() !== '3.0'"
-               [class.text-brand-navy/40]="selectedVersion() !== '3.0'">
-            <app-icon name="check" size="xs" />
-          </div>
-        </button>
+          </button>
+        }
       </div>
 
-      <!-- Level Filter Pills for the Selected Version -->
+      <!-- Level Filter Pills for the Selected Collection -->
       <div class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-white/5 border border-brand-navy/10 dark:border-white/10 shadow-xs">
         <div class="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
           <span class="text-xs font-bold text-brand-navy/70 dark:text-white/70 whitespace-nowrap mr-1">
@@ -197,19 +164,19 @@
           <app-icon name="book-open" size="lg" />
         </div>
         <h3 class="text-base font-bold text-brand-navy dark:text-white">
-          Đề thi HSK {{ selectedVersion() }} sắp ra mắt
+          {{ selected()?.title ?? 'Đề thi' }} sắp ra mắt
         </h3>
         <p class="text-xs text-zinc-600 dark:text-zinc-300 max-w-sm mx-auto">
           Các đề thi đang được ban chuyên môn biên soạn.
-          @if (versionCount()[otherVersion()] > 0) {
-            Trong lúc chờ, bạn có thể thử đề HSK {{ otherVersion() }}.
+          @if (alternative(); as other) {
+            Trong lúc chờ, bạn có thể thử {{ other.title }}.
           }
         </p>
-        @if (versionCount()[otherVersion()] > 0) {
+        @if (alternative(); as other) {
           <button type="button"
-                  (click)="setVersion(otherVersion())"
+                  (click)="setCollection(other.key)"
                   class="mt-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-brand-pink text-white hover:bg-brand-pink/90 transition-all cursor-pointer">
-            <span>Xem đề HSK {{ otherVersion() }}</span>
+            <span>Xem {{ other.title }}</span>
             <app-icon name="arrow-right" size="xs" />
           </button>
         }
