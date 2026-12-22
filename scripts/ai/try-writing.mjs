@@ -28,6 +28,12 @@ const diary = picture('日记', '1797261598221_Screenshot_2026-12-14_at_22_19_26
 const taste = picture('尝', '1797261661231_Screenshot_2026-12-14_at_22_19_33.png');
 const lively = picture('活泼', '1797261704695_Screenshot_2026-12-14_at_22_19_52.png');
 
+// Đoạn văn và bài viết chấm theo barem B–F, nhận ra nhờ cấp, phiên bản và số câu trong đề
+const person = { questionType: 'essay', questionNum: 70, content: '请写一篇不少于80字的短文，介绍一位对你影响最大的人。' };
+const fiveWords = { questionType: 'essay', questionNum: 99, content: '请结合下列词语（要全部使用），写一篇80字左右的短文。元旦、放松、礼物、表演、善良' };
+const opinion = { questionType: 'essay', questionNum: 72, content: '“绿水青山就是金山银山”，请结合这句话谈谈你对保护环境的看法。不少于200字。' };
+const letter = { questionType: 'essay', questionNum: 81, content: '学校将组织“丝绸之路”游学活动，请写一封申请信，说明参加理由、个人优势和希望学到什么。不少于150字。' };
+
 // min / max: khoảng điểm hợp lý trên thang 10. below: phải thấp hơn bài kia.
 const SAMPLES = [
   { id: 'hsk1-simple', note: 'HSK 1, câu đơn giản là đủ', level: 1, min: 9, max: 10,
@@ -64,16 +70,28 @@ const SAMPLES = [
     answer: '我去年去了北京。北京很大，人很多。我和爸爸妈妈一起去的。我们坐飞机去北京。我们去了很多地方，吃了很多中国菜。北京的菜很好吃。天气也很好。我们都很高兴。我很喜欢北京。我明年还想去北京。' },
   { id: 'hsk5-rich', note: 'HSK 5, đoạn văn hay', level: 5, question: exercise, min: 8.8, max: 10,
     answer: '坚持锻炼不仅能增强体质，还能缓解工作带来的压力。我从去年开始每天跑步，刚开始觉得很辛苦，几乎想放弃，后来却逐渐养成了习惯。现在我的精力比以前充足，睡眠质量也明显改善了。可见，只要合理安排时间，运动就会给生活带来积极的变化。' },
-  { id: 'hsk4-picture-short', note: 'HSK 4 tranh, câu 4 chữ, thiếu dấu câu (bài của Mai)', level: 4, question: diary, min: 3.5, max: 3.5, answer: '她写日记' },
+  { id: 'hsk4-picture-short', note: 'HSK 4 tranh, câu 4 chữ, thiếu dấu câu (bài của Mai)', level: 4, question: diary, min: 4, max: 4, answer: '她写日记' },
   { id: 'hsk4-picture-rich', note: 'HSK 4 tranh, câu đầy đủ có chi tiết', level: 4, question: diary, min: 9, max: 10,
-    answer: '她一边喝咖啡，一边想今天的日记应该写什么。' },
-  { id: 'hsk4-picture-fragment', note: 'HSK 4 tranh, chỉ có 1–2 thành phần (bài của Mai)', level: 4, question: taste, min: 0, max: 3.5, answer: '我尝尝' },
-  { id: 'hsk4-picture-gender', note: 'HSK 4 tranh bé gái, viết 小男孩 (bài của Mai)', level: 4, question: lively, min: 3, max: 3, answer: '小男孩很活泼。' },
+    answer: '她拿着铅笔，一边笑一边想今天的日记应该写什么。' },
+  { id: 'hsk4-picture-fragment', note: 'HSK 4 tranh, chỉ có 1–2 thành phần (bài của Mai)', level: 4, question: taste, min: 4, max: 4, answer: '我尝尝' },
+  { id: 'hsk4-picture-gender', note: 'HSK 4 tranh bé gái, viết 小男孩 (bài của Mai)', level: 4, question: lively, min: 6, max: 6, answer: '小男孩很活泼。' },
   { id: 'hsk4-picture-basic', note: 'HSK 4 tranh, 6 chữ đúng', level: 4, question: lively, min: 7, max: 7, answer: '小女孩很活泼。' },
   { id: 'hsk5-basic', note: 'HSK 5, đúng nhưng chỉ dùng từ HSK 1–3', level: 5, question: exercise, min: 5, max: 8, below: 'hsk5-rich',
     answer: '我觉得运动很好。我每天都跑步，跑步以后我很高兴，身体也很好。我的朋友不喜欢运动，他常常生病。我告诉他，你要多运动，这样身体会更好。现在他也和我一起跑步，我们每天都很快乐。' },
   { id: 'hsk5-stuffed', note: 'HSK 5, từ khó dùng gượng và sai', level: 5, question: exercise, min: 1, max: 6, below: 'hsk5-basic',
     answer: '锻炼的好处非常趋势，我每天锻炼一个规模的身体。运动使我的细节很宝贵，也能促进我的睡觉变成优势。我矛盾地坚持锻炼，因为它的结论对我的身体很权威。大家应该都要锻炼，这样才能贡献健康。' },
+  { id: 'b1-rich', note: 'Barem B1, đủ ý, có chi tiết', level: 4, version: '3.0', question: person, min: 9, max: 10,
+    answer: '对我影响最大的人是我的汉语老师王老师。刚开始学汉语的时候，我的发音很不好，不敢说话。有一次，王老师下课以后陪我练习了一个小时，还笑着对我说：“说错没关系，不说才可惜。”从那以后，我每天坚持练习，汉语水平越来越高。虽然现在她不教我了，但是我一直很感谢她。' },
+  { id: 'b1-traits', note: 'Barem B1, chỉ kể tính cách, không nói ảnh hưởng', level: 4, version: '3.0', question: person, min: 6, max: 8.5, below: 'b1-rich',
+    answer: '对我影响最大的人是我的妈妈。我的妈妈今年四十五岁，她很漂亮，也很聪明。她的性格很好，对人很热情，也很有耐心。她喜欢做饭，做的菜很好吃。她还喜欢唱歌和看电影。她每天都很忙，但是很快乐。大家都喜欢我的妈妈，我也很爱她。' },
+  { id: 'b2-full', note: 'Barem B2, đủ 5 từ', level: 5, question: fiveWords, min: 9, max: 10,
+    answer: '元旦那天，公司举办了一场晚会，让大家放松一下。同事们准备了精彩的表演，有的唱歌，有的跳舞。最让我感动的是，善良的李姐给每个人都准备了一份小礼物，还写了祝福的话。虽然礼物不贵，我却觉得特别温暖，这真是一个难忘的节日。' },
+  { id: 'b2-missing', note: 'Barem B2, 新年 thay 元旦, thiếu 善良', level: 5, question: fiveWords, min: 7.5, max: 9.5, below: 'b2-full',
+    answer: '新年那天，公司举办了一场晚会，让大家放松一下。同事们准备了精彩的表演，有的唱歌，有的跳舞。最让我感动的是，李姐给每个人都准备了一份小礼物，还写了祝福的话。虽然礼物不贵，我却觉得特别温暖，这真是一个难忘的节日。' },
+  { id: 'e5-short', note: 'Barem E HSK 5, dưới 100 chữ', level: 5, version: '3.0', question: opinion, min: 2, max: 3,
+    answer: '我觉得保护环境很重要。绿水青山就是金山银山，意思是好的环境比钱更宝贵。如果环境被污染了，人们的健康就会受到影响。所以我们应该少开车，多种树。' },
+  { id: 'f-letter', note: 'Barem F, đủ xưng hô, lời kết và 3 ý', level: 6, version: '3.0', question: letter, min: 8.5, max: 10,
+    answer: '尊敬的老师：\n您好！我是汉语系三年级的学生阮明，得知学校将组织“丝绸之路”游学活动，特此申请参加。我从小就对中国历史怀有浓厚的兴趣，读过不少有关丝绸之路的书籍，一直盼望能亲自走访敦煌、西安等历史名城。我的汉语表达能力较强，曾担任学校文化节的志愿者，善于沟通，也能吃苦耐劳，相信可以协助老师做好组织工作。通过这次活动，我希望深入了解丝绸之路对东西方文化交流的贡献，同时提高自己的汉语水平，结识更多志同道合的朋友。恳请老师给予我这次宝贵的机会，期待您的回复。\n此致\n敬礼！\n学生：阮明\n三月五日' },
   { id: 'hsk8-rich', note: 'HSK 7–9, đoạn văn hay', level: 8, version: '3.0', question: phones, min: 8.5, max: 10,
     answer: '手机拉近了远方亲友的距离，却也在无形中疏远了身边的人。聚会时人人低头刷屏，面对面的交谈反倒成了奢侈。长此以往，人们的沟通能力难免退化，情感也日趋淡薄。归根结底，问题不在于手机本身，而在于我们能否适度使用，把注意力还给真正重要的人。' },
   { id: 'hsk8-basic', note: 'HSK 7–9, đúng nhưng chỉ dùng từ cơ bản', level: 8, version: '3.0', question: phones, min: 4, max: 7.8, below: 'hsk8-rich',
@@ -128,7 +146,7 @@ for (const sample of SAMPLES) {
   rows.push({ sample, results, ok });
 }
 
-const explain = ({ detail }) => detail?.notes ? `tranh: ${detail.picture}; trừ: ${detail.notes.join(', ') || 'không'}` : detail
+const explain = ({ detail }) => detail?.set ? `bộ ${detail.set}; trừ: ${detail.notes.join('; ') || 'không'}` : detail?.notes ? `tranh: ${detail.picture}; trừ: ${detail.notes.join(', ') || 'không'}` : detail
   ? `mức ${detail.band}, lỗi: ${detail.errors.map(error => `${error.quote} (${error.type})`).join(', ') || 'không'}, thiếu chữ: ${detail.missing * 10}%` : '-';
 const cell = text => String(text ?? '').replace(/\|/g, '/').replace(/\s+/g, ' ');
 await writeFile(`${OUT}/writing.md`, [

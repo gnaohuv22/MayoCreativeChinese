@@ -7,6 +7,7 @@ import type { Exam, ExamFilter, HskVersion } from '../../models/exam.model';
 import { StatCardComponent } from '../../../../components/shared/stat-card/stat-card';
 import { ExamCardComponent } from '../../components/exam-card/exam-card';
 import { AppIconComponent } from '../../../../components/shared/icon/app-icon';
+import { CollectionService } from '../../../collections/services/collection.service';
 import { ToastService } from '../../../../services/toast.service';
 import { AuthService } from '../../../../services/auth.service';
 import { VISIBILITY_LABELS, VISIBILITY_OPTIONS, type ContentVisibility } from '../../../../components/shared/visibility/content-visibility';
@@ -28,24 +29,27 @@ import { VISIBILITY_LABELS, VISIBILITY_OPTIONS, type ContentVisibility } from '.
 })
 export class ExamManageComponent implements OnInit {
   private readonly examService = inject(ExamService);
+  private readonly collectionService = inject(CollectionService);
   private readonly toastService = inject(ToastService);
   private readonly auth = inject(AuthService);
   protected readonly canCreate = computed(() => this.auth.can('content.create'));
   protected readonly canUpdate = computed(() => this.auth.can('content.update'));
   protected readonly canDelete = computed(() => this.auth.can('content.delete'));
 
+  protected readonly collections = this.collectionService.examCollections;
   protected readonly visibilityOptions = VISIBILITY_OPTIONS;
   exams = signal<Exam[]>([]);
   isLoading = signal<boolean>(true);
 
   filter: ExamFilter = {
     hsk_level: 'all',
-    hsk_version: 'all',
+    collection: 'all',
     visibility: 'all',
     searchQuery: '',
   };
 
   ngOnInit() {
+    this.collectionService.loadExams();
     this.loadExams();
   }
 
@@ -59,7 +63,7 @@ export class ExamManageComponent implements OnInit {
   resetFilters() {
     this.filter = {
       hsk_level: 'all',
-      hsk_version: 'all',
+      collection: 'all',
       visibility: 'all',
       searchQuery: '',
     };

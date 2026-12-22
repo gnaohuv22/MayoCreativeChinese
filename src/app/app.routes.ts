@@ -223,6 +223,13 @@ export const routes: Routes = [
           import('./features/admin/pages/admin-courses/admin-courses').then(m => m.AdminCoursesComponent),
       },
       {
+        path: 'collections',
+        title: 'Bộ sưu tập',
+        canActivate: [permissionGuard(...CONTENT_PERMISSIONS)],
+        loadComponent: () =>
+          import('./features/collections/pages/admin-collections/admin-collections').then(m => m.AdminCollectionsComponent),
+      },
+      {
         path: 'vocab',
         canActivate: [permissionGuard(...CONTENT_PERMISSIONS)],
         loadComponent: () =>

@@ -82,6 +82,8 @@ export interface Exam {
   title: string;             // VD: "HSK 3 — Đề thi thử số 01"
   hsk_level: number;         // 1 - 9
   hsk_version: HskVersion;   // '2.0' | '3.0'
+  /** Bộ đề (exam_collections.key) — cùng phiên bản với đề */
+  collection?: string;
   duration_mins: number;     // Phút
   total_score: number;       // Thường là 300
   passing_score: number;     // Thường là 180
@@ -100,7 +102,7 @@ export interface Exam {
 /** Bộ lọc danh sách đề thi */
 export interface ExamFilter {
   hsk_level?: number | 'all';
-  hsk_version?: HskVersion | 'all';
+  collection?: string | 'all';
   visibility?: ContentVisibility | 'all';
   /** Trang học viên: đề nội bộ + học viên + công khai */
   learner?: boolean;

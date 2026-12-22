@@ -356,10 +356,10 @@ test('a question picture replaces the part picture sent to the model', async () 
 test('picture sentences follow the teacher barem: the model reports, the server scores', async () => {
   const origin = 'https://example.test';
   let body;
-  const reply = { picture: 'Một bé gái đang cười', word_use: 'correct', related: true, mismatches: [], complete: true, has_detail: true, errors: [],
+  const reply = { picture: 'Một bé gái đang cười', word_use: 'correct', related: true, mismatches: [], complete: true, only_names: false, errors: [],
     feedback: 'Câu trả lời dùng đúng từ.', sample: '这个小女孩又可爱又活泼。' };
-  const grade = (answer, report = {}, content = '活泼', rubric = null) => gradeWrittenAnswer(
-    { hskLevel: 4, hskVersion: '2.0', maxScore: 10, answer, rubric,
+  const grade = (answer, report = {}, content = '活泼', rubric = null, hskLevel = 4, maxScore = 100) => gradeWrittenAnswer(
+    { hskLevel, hskVersion: '2.0', maxScore, answer, rubric,
       question: { questionType: 'short_answer', content, instructions: '第96-100题', imageUrl: `${origin}/storage/v1/object/public/exam-assets/girl.webp` } },
     { origin, model: 'gpt-6-luna', apiKey: 'fake-openai-key', fetcher: async (_url, init) => {
       body = JSON.parse(init.body);
@@ -368,27 +368,47 @@ test('picture sentences follow the teacher barem: the model reports, the server 
     } },
   );
   const full = await grade('这个小女孩在公园里玩得很开心，非常活泼。');
-  assert.equal(full.score, 10);
+  assert.equal(full.score, 100);
   assert.match(body.instructions, /nhìn tranh/);
   assert.equal(JSON.parse(body.input[0].content[1].text).word, '活泼');
   assert.match(full.feedback, /Câu mẫu: 这个小女孩又可爱又活泼。$/);
 
-  // 6 chữ: tối đa 70%, sai giới tính −40%
-  const boy = await grade('小男孩很活泼。', { mismatches: [{ type: 'gender', quote: '小男孩' }] });
-  assert.equal(boy.score, 3);
+  // Các ví dụ ở mục 3.4 của barem
+  const gender = quote => ({ mismatches: [{ type: 'gender', quote }] });
+  const boy = await grade('这个小男孩很活泼。', gender('小男孩'));
+  assert.equal(boy.score, 60);
   assert.match(boy.feedback, /sai giới tính nhân vật \(−40%\)/);
-  // Câu ngắn tối đa 40%, thiếu dấu câu −5%
-  assert.equal((await grade('她写日记', {}, '日记')).score, 3.5);
-  assert.equal((await grade('我尝尝。', { complete: false }, '尝')).score, 4);
-  // 8 chữ nhưng sơ sài: tối đa 70%; lỗi ngữ pháp nhẹ −10%, sai chữ −5%
-  assert.equal((await grade('这个小女孩非常地活拨。', { has_detail: false, errors: [{ type: 'minor', quote: '地' }, { type: 'typo', quote: '活拨' }] })).score, 5.5);
+  assert.equal((await grade('我尝尝', { complete: false }, '尝')).score, 40);
+  assert.equal((await grade('他用筷子夹起一个饺子，想尝尝味道。', {}, '尝')).score, 100);
+  assert.equal((await grade('他每天晚上都写日记。', gender('他'), '日记')).score, 60);
+  assert.equal((await grade('我迟到', { complete: false }, '迟到', null, 3)).score, 40);
+  assert.equal((await grade('他看了看手表，发现自己迟到了。', {}, '迟到', null, 3)).score, 100);
+  assert.equal((await grade('我买了一双筷子。', {}, '双', null, 3)).score, 100);
+  assert.equal((await grade('这个双很漂亮。', { word_use: 'wrong' }, '双', null, 3)).score, 40);
+  assert.equal((await grade('他向同事道歉。', {}, '道歉')).score, 70);
+
+  // Mức trần độ dài khác nhau giữa HSK 3 và HSK 4
+  assert.equal((await grade('她写日记。', {}, '日记')).score, 40);
+  assert.equal((await grade('她在写日记。', {}, '日记', null, 3)).score, 70);
+  assert.equal((await grade('她在写日记。', {}, '日记')).score, 40);
+  assert.equal((await grade('这是我的一副新眼镜。', { only_names: true }, '眼镜')).score, 60);
+  // Trừ lỗi trước, áp mức trần sau: 6 chữ, sai giới tính là 60% chứ không phải 30%
+  assert.equal((await grade('小男孩很活泼。', gender('小男孩'))).score, 60);
+  // Lỗi chung: ngữ pháp nhẹ −4%, sai chữ −2%, dùng từ gượng −12%; sai chữ trừ tối đa 10%
+  assert.equal((await grade('这个小女孩非常地活拨。', { errors: [{ type: 'minor', quote: '地' }, { type: 'typo', quote: '拨' }] })).score, 94);
+  assert.equal((await grade('这个小女孩非常活泼。', { word_use: 'awkward' })).score, 88);
+  assert.equal((await grade('这个小女孩非常活泼。', { errors: [...'这个小女孩非'].map(quote => ({ type: 'typo', quote })) })).score, 90);
   // Không dùng từ, không phải tiếng Trung: 0
   assert.equal((await grade('这个小女孩非常可爱，她在笑。', { word_use: 'missing' })).score, 0);
   assert.equal((await grade('cô bé rất hoạt bát')).score, 0);
   // Lạc tranh: tối đa 20%, không trừ thêm lỗi tranh
-  assert.equal((await grade('我今天很活泼地去上班了。', { related: false, mismatches: [{ type: 'gender', quote: '我' }] })).score, 2);
-  // Lỗi tranh không có trong bài làm thì bỏ qua; dùng dấu chấm tiếng Anh −5%
-  assert.equal((await grade('这个小女孩在公园里玩得很开心，非常活泼.', { mismatches: [{ type: 'age', quote: '老人' }] })).score, 9.5);
+  assert.equal((await grade('我今天很活泼地去上班了。', { related: false, ...gender('我') })).score, 20);
+  // Lỗi tranh không có trong bài làm thì bỏ qua; dấu câu tiếng Anh −5%, chỉ một lần
+  assert.equal((await grade('这个小女孩在公园里玩得很开心,非常活泼.', { mismatches: [{ type: 'age', quote: '老人' }] })).score, 95);
+  assert.equal((await grade('这个小女孩在公园里玩得很开心,非常活泼。')).score, 95);
+  // Làm tròn đến 0,5 điểm, câu đúng hết vẫn đủ điểm tối đa
+  assert.equal((await grade('小男孩很活泼。', gender('小男孩'), '活泼', null, 4, 9)).score, 5.5);
+  assert.equal((await grade('这个小女孩非常活泼。', {}, '活泼', null, 4, 4.2)).score, 4.2);
   // Đề có tiêu chí của giáo viên thì không dùng barem tranh
   await grade('小女孩很活泼。', { errors: [], min_han_count: 0, band: 'A', quality_percent: 95, feedback: 'Câu trả lời tốt.' }, '活泼', 'Chỉ cần dùng đúng từ.');
   assert.doesNotMatch(body.instructions, /nhìn tranh, dùng từ cho sẵn/);

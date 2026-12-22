@@ -3,8 +3,8 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NavHeaderComponent } from '../../../../components/shared/nav-header/nav-header';
 import { VocabService } from '../../services/vocab.service';
 import { AppIconComponent } from '../../../../components/shared/icon/app-icon';
-import { VOCAB_COLLECTIONS } from '../../models/vocab-card.model';
-import type { VocabCollection, VocabGroupInfo, VocabScope } from '../../models/vocab-card.model';
+import { vocabCollection } from '../../models/vocab-card.model';
+import type { VocabGroupInfo, VocabScope } from '../../models/vocab-card.model';
 import { NO_TOPIC_PARAM, scopeLevelLabel, scopeRoutes } from '../../utils/vocab-scope.util';
 
 interface GroupCard extends VocabGroupInfo {
@@ -13,7 +13,7 @@ interface GroupCard extends VocabGroupInfo {
   listQuery: Record<string, string | number> | null;
 }
 
-/** Chọn bài học (HSK 3.0) hoặc chủ đề (Bổ sung 2.0 → 3.0) trong 1 cấp */
+/** Chọn bài học hoặc chủ đề trong 1 cấp */
 @Component({
   selector: 'app-vocab-lesson-picker',
   standalone: true,
@@ -31,7 +31,7 @@ export class VocabLessonPickerComponent implements OnInit {
   totalWords = signal<number>(0);
   loading = signal(true);
 
-  config = computed(() => VOCAB_COLLECTIONS[this.scope().collection]);
+  config = computed(() => vocabCollection(this.scope().collection));
   isTopic = computed(() => this.config().grouping === 'topic');
   levelLabel = computed(() => scopeLevelLabel(this.scope()));
   allRoutes = computed(() => scopeRoutes(this.scope()));
@@ -39,7 +39,7 @@ export class VocabLessonPickerComponent implements OnInit {
 
   async ngOnInit() {
     this.route.paramMap.subscribe(async params => {
-      const collection = (this.route.snapshot.data['collection'] as VocabCollection) || 'hsk3';
+      const collection = params.get('collection') ?? '';
       this.scope.set({ collection, levelParam: params.get('level') || '1' });
       await this.loadGroups();
     });

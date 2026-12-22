@@ -1,11 +1,11 @@
+import { signal } from '@angular/core';
+import type { VocabCollectionRow } from '../../collections/models/collection.model';
+
 /** Phiên bản chuẩn HSK */
 export type HskVersion = '2.0' | '3.0';
 
-/**
- * 4 bộ từ vựng độc lập — mỗi từ trong DB thuộc đúng 1 bộ (cột `collection`),
- * các bộ không dùng chung / suy ra dữ liệu của nhau.
- */
-export type VocabCollection = 'hsk2' | 'hsk3' | 'combined' | 'supplement';
+/** Khoá của bộ từ vựng (public.vocab_collections.key) — mỗi từ thuộc đúng 1 bộ */
+export type VocabCollection = string;
 
 /** Cách chia nhỏ từ vựng trong 1 cấp */
 export type VocabGrouping = 'lesson' | 'topic' | null;
@@ -16,6 +16,8 @@ export interface VocabCollectionConfig {
   title: string;
   /** Nhãn ngắn cho breadcrumb / select, VD "HSK 2.0" */
   shortLabel: string;
+  /** Các cấp lưu trong DB (bộ HSK 1-9 lưu 7, 8, 9 riêng dù hiển thị gộp) */
+  levels: number[];
   /** Các tham số `:level` hợp lệ ('7-9' = gộp cao cấp) */
   levelParams: string[];
   /** Tiền tố tên cấp, VD "NEW HSK" */
@@ -23,58 +25,97 @@ export interface VocabCollectionConfig {
   version: HskVersion;
   grouping: VocabGrouping;
   /** Cấp sau chứa trọn từ của cấp trước (HSK 2.0: 150 → 300 → … → 5000) — tổng cả bộ = cấp cao nhất */
-  cumulative?: boolean;
+  cumulative: boolean;
+  badge: string;
+  color: VocabCollectionRow['color'];
+  subtitle: string;
+  description: string;
+  highlight: string;
+  visible: boolean;
 }
 
 /** Cấp cao cấp gộp trong bộ "Từ vựng HSK 1 - 9" (không tách 7, 8, 9) */
 export const ADVANCED_LEVEL_PARAM = '7-9';
 export const ADVANCED_LEVELS = [7, 8, 9];
 
-export const VOCAB_COLLECTIONS: Record<VocabCollection, VocabCollectionConfig> = {
-  hsk2: {
-    key: 'hsk2',
-    title: 'Từ Vựng HSK 2.0',
-    shortLabel: 'HSK 2.0',
-    levelParams: ['1', '2', '3', '4', '5', '6'],
-    levelPrefix: 'HSK',
-    version: '2.0',
-    grouping: null,
-    cumulative: true,
-  },
-  hsk3: {
-    key: 'hsk3',
-    title: 'Từ Vựng HSK 3.0',
-    shortLabel: 'HSK 3.0',
-    levelParams: ['1', '2', '3', '4', '5', '6', '7', '8', '9'],
-    levelPrefix: 'NEW HSK',
-    version: '3.0',
-    grouping: 'lesson',
-  },
-  combined: {
-    key: 'combined',
-    title: 'Từ Vựng HSK 1 - 9',
-    shortLabel: 'HSK 1-9',
-    levelParams: ['1', '2', '3', '4', '5', '6', ADVANCED_LEVEL_PARAM],
-    levelPrefix: 'HSK',
-    version: '3.0',
-    grouping: null,
-  },
-  supplement: {
-    key: 'supplement',
-    title: 'Từ Vựng Bổ Sung HSK 2.0 → 3.0',
-    shortLabel: 'Bổ sung 2.0 → 3.0',
-    levelParams: ['3', '4', '5', '6'],
-    levelPrefix: 'HSK',
-    version: '3.0',
-    grouping: 'topic',
-  },
-};
+export function toVocabCollectionConfig(row: VocabCollectionRow): VocabCollectionConfig {
+  const levels = [...row.levels].sort((a, b) => a - b);
+  return {
+    key: row.key,
+    title: row.title,
+    shortLabel: row.short_label,
+    levels,
+    levelParams: row.merge_advanced
+      ? [...levels.filter(l => l < ADVANCED_LEVELS[0]).map(String), ADVANCED_LEVEL_PARAM]
+      : levels.map(String),
+    levelPrefix: row.level_prefix,
+    version: row.hsk_version,
+    grouping: row.grouping,
+    cumulative: row.cumulative,
+    badge: row.badge,
+    color: row.color,
+    subtitle: row.subtitle,
+    description: row.description,
+    highlight: row.highlight,
+    visible: row.is_visible,
+  };
+}
 
-export const VOCAB_COLLECTION_KEYS = Object.keys(VOCAB_COLLECTIONS) as VocabCollection[];
+/** Dùng khi chưa tải được danh sách bộ — trùng dữ liệu khởi tạo của migration 041 */
+export const DEFAULT_VOCAB_COLLECTIONS: VocabCollectionRow[] = [
+  {
+    key: 'hsk2', title: 'Từ Vựng HSK 2.0', short_label: 'HSK 2.0', badge: 'HSK 2.0', color: 'blue',
+    subtitle: 'Theo tiêu chuẩn đánh giá năng lực 6 cấp cũ (HSK 1 - HSK 6)',
+    description: 'Hệ thống từ vựng 6 cấp độ (HSK 1 đến HSK 6) theo tiêu chuẩn đánh giá năng lực 6 cấp cũ. Phù hợp cho ôn luyện thi HSK format cũ.',
+    highlight: '', hsk_version: '2.0', level_prefix: 'HSK', levels: [1, 2, 3, 4, 5, 6],
+    merge_advanced: false, cumulative: true, grouping: null, is_visible: true,
+  },
+  {
+    key: 'hsk3', title: 'Từ Vựng HSK 3.0', short_label: 'HSK 3.0', badge: 'NEW HSK', color: 'purple',
+    subtitle: 'Chuẩn 9 cấp độ theo bài học của giáo trình NEW HSK 3.0',
+    description: 'Chuẩn 9 cấp độ mới phân chia theo bài học của giáo trình NEW HSK 3.0, giúp tiếp thu từ vựng theo ngữ cảnh thực tế.',
+    highlight: 'Chia theo bài học & giáo trình', hsk_version: '3.0', level_prefix: 'NEW HSK', levels: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+    merge_advanced: false, cumulative: false, grouping: 'lesson', is_visible: true,
+  },
+  {
+    key: 'combined', title: 'Từ Vựng HSK 1 - 9', short_label: 'HSK 1-9', badge: 'Toàn diện', color: 'pink',
+    subtitle: 'Từ sơ cấp 1 đến cao cấp 9 theo Tiêu chuẩn phân cấp trình độ giáo dục Trung văn quốc tế',
+    description: 'Kho từ vựng HSK tổng hợp đầy đủ từ cấp độ sơ cấp 1 đến cao cấp 9 theo Tiêu chuẩn phân cấp trình độ giáo dục Trung văn quốc tế.',
+    highlight: '', hsk_version: '3.0', level_prefix: 'HSK', levels: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+    merge_advanced: true, cumulative: false, grouping: null, is_visible: true,
+  },
+  {
+    key: 'supplement', title: 'Từ Vựng Bổ Sung HSK 2.0 → 3.0', short_label: 'Bổ sung 2.0 → 3.0', badge: 'Nâng cấp', color: 'amber',
+    subtitle: 'Từ vựng cần học thêm khi chuyển từ HSK 2.0 lên HSK 3.0, chia theo chủ đề',
+    description: 'Tập hợp từ vựng mới cần học thêm khi nâng cấp từ chuẩn HSK 2.0 lên chuẩn HSK 3.0 cho các cấp độ 3 đến 6, chia theo chủ đề.',
+    highlight: 'Chia theo chủ đề • HSK 3, 4, 5, 6', hsk_version: '3.0', level_prefix: 'HSK', levels: [3, 4, 5, 6],
+    merge_advanced: false, cumulative: false, grouping: 'topic', is_visible: true,
+  },
+];
 
-/** Các cấp có thể lưu cho 1 bộ (bộ HSK 1-9 lưu 7, 8, 9 riêng dù hiển thị gộp) */
+/** Danh sách bộ đang dùng, theo thứ tự hiển thị — CollectionService nạp từ DB */
+const registry = signal<VocabCollectionConfig[]>(DEFAULT_VOCAB_COLLECTIONS.map(toVocabCollectionConfig));
+export const vocabCollections = registry.asReadonly();
+
+export function setVocabCollections(rows: VocabCollectionRow[]): void {
+  registry.set(rows.map(toVocabCollectionConfig));
+}
+
+export function findVocabCollection(key: string | null | undefined): VocabCollectionConfig | undefined {
+  return registry().find(c => c.key === key);
+}
+
+/** Cấu hình của 1 bộ; bộ không còn / không được xem → cấu hình trống để trang không lỗi */
+export function vocabCollection(key: VocabCollection): VocabCollectionConfig {
+  return findVocabCollection(key) ?? {
+    key, title: key, shortLabel: key, levels: [], levelParams: [], levelPrefix: 'HSK', version: '3.0', grouping: null,
+    cumulative: false, badge: '', color: 'blue', subtitle: '', description: '', highlight: '', visible: false,
+  };
+}
+
+/** Các cấp có thể lưu cho 1 bộ */
 export function collectionLevels(collection: VocabCollection): number[] {
-  return VOCAB_COLLECTIONS[collection].levelParams.flatMap(p => parseLevelParam(p));
+  return vocabCollection(collection).levels;
 }
 
 /** Từ vựng — stored in Supabase PostgreSQL */
@@ -88,7 +129,7 @@ export interface VocabCard {
   hsk_version?: HskVersion;
   lesson_number?: number | null;
   lesson_title?: string | null;
-  /** Chủ đề (bộ Bổ sung) */
+  /** Chủ đề (bộ chia theo chủ đề) */
   topic?: string | null;
   /** Nhiều ví dụ ngăn cách bằng xuống dòng — dòng thứ N của 3 cột ví dụ là 1 ví dụ */
   example?: string | null;
@@ -106,9 +147,9 @@ export interface VocabScope {
   collection: VocabCollection;
   /** Tham số route `:level` ('1'…'9' hoặc '7-9') */
   levelParam: string;
-  /** Số bài (bộ HSK 3.0). 0 = chưa phân bài */
+  /** Số bài (bộ chia theo bài học). 0 = chưa phân bài */
   lesson?: number | null;
-  /** Tên chủ đề (bộ Bổ sung). '' = chưa phân chủ đề */
+  /** Tên chủ đề (bộ chia theo chủ đề). '' = chưa phân chủ đề */
   topic?: string | null;
 }
 
@@ -175,7 +216,7 @@ export interface LevelStats {
   bookmarked: number;
 }
 
-/** Một nhóm từ trong 1 cấp: bài học (HSK 3.0) hoặc chủ đề (Bổ sung) */
+/** Một nhóm từ trong 1 cấp: bài học hoặc chủ đề */
 export interface VocabGroupInfo {
   /** Tham số route: số bài ('0' = chưa phân bài) hoặc tên chủ đề ('' = chưa phân chủ đề) */
   key: string;

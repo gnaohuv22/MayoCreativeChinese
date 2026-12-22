@@ -1,4 +1,4 @@
-import { VOCAB_COLLECTIONS, collectionLevels, vocabEntryKey, vocabHanziKey } from '../models/vocab-card.model';
+import { vocabCollection, collectionLevels, vocabEntryKey, vocabHanziKey } from '../models/vocab-card.model';
 import type { ExistingMeaning, ParsedImportRow, ValidatedImportRow, VocabCollection } from '../models/vocab-card.model';
 
 /** Các từ đã có trong DB (1 bộ), dùng để kiểm tra trùng khi import */
@@ -130,7 +130,7 @@ export function validateRows(
 ): ValidatedImportRow[] {
   const seenEntries = new Set<string>();
   const allowedLevels = collectionLevels(collection);
-  const config = VOCAB_COLLECTIONS[collection];
+  const config = vocabCollection(collection);
 
   return rows.map((row, index) => {
     const errors: string[] = [];

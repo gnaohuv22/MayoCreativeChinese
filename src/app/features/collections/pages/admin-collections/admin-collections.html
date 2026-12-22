@@ -1,0 +1,195 @@
+<div class="py-8 px-4 sm:px-6 lg:px-8">
+  <div class="max-w-5xl mx-auto space-y-6">
+
+    <div class="pb-6 border-b border-brand-navy/10 dark:border-white/10 flex flex-wrap items-end justify-between gap-4">
+      <h1 class="text-2xl sm:text-3xl font-black text-brand-navy dark:text-white tracking-tight font-display">Bộ sưu tập</h1>
+      @if (canCreate()) {
+        <button type="button" (click)="openCreate()" [disabled]="loading() || !!loadError()" class="mcc-btn mcc-btn-primary">
+          <app-icon name="plus" size="xs" />
+          <span>{{ kind() === 'vocab' ? 'Thêm bộ từ vựng' : 'Thêm bộ đề' }}</span>
+        </button>
+      }
+    </div>
+
+    <div class="flex gap-2" role="tablist" aria-label="Loại bộ sưu tập">
+      @for (t of tabs; track t.kind) {
+        <button type="button" role="tab" [attr.aria-selected]="kind() === t.kind" (click)="setKind(t.kind)" class="mcc-btn"
+          [class.mcc-btn-primary]="kind() === t.kind" [class.mcc-btn-secondary]="kind() !== t.kind">{{ t.label }}</button>
+      }
+    </div>
+
+    @if (loading()) {
+      <p class="text-sm text-zinc-500 dark:text-zinc-400">Đang tải…</p>
+    } @else if (loadError()) {
+      <p class="text-sm font-semibold text-red-600 dark:text-red-400" role="alert">Không tải được bộ sưu tập: {{ loadError() }}</p>
+    } @else {
+      <ul class="space-y-3">
+        @for (row of rows(); track row.key; let i = $index; let first = $first; let last = $last) {
+          <li class="mcc-card overflow-hidden">
+            <div class="flex flex-wrap items-center gap-3 p-4">
+              <div class="flex-1 min-w-[200px] space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-sm font-bold text-brand-navy dark:text-white" [class.opacity-60]="!row.is_visible">{{ row.title }}</span>
+                  @if (row.badge) {
+                    <span class="mcc-chip border {{ colors[row.color].badge }}">{{ row.badge }}</span>
+                  }
+                  @if (!row.is_visible) {
+                    <span class="mcc-chip bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Đang ẩn</span>
+                  }
+                </div>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400">{{ summary(row) }}</p>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5">
+                @if (kind() === 'exam' && countOf(row.key) !== 0) {
+                  <button type="button" (click)="toggleExams(row)" class="mcc-btn mcc-btn-secondary" [attr.aria-expanded]="openKey() === row.key">Thứ tự đề</button>
+                }
+                @if (canUpdate()) {
+                  <button type="button" (click)="toggleVisible(row)" [disabled]="busy()" class="mcc-btn mcc-btn-secondary"
+                    [attr.aria-label]="(row.is_visible ? 'Ẩn ' : 'Hiện ') + row.title">{{ row.is_visible ? 'Ẩn' : 'Hiện' }}</button>
+                  <button type="button" (click)="move(i, -1)" [disabled]="first || busy()" class="mcc-btn mcc-btn-secondary" [attr.aria-label]="'Đưa lên: ' + row.title"><app-icon name="chevron-up" size="xs" /></button>
+                  <button type="button" (click)="move(i, 1)" [disabled]="last || busy()" class="mcc-btn mcc-btn-secondary" [attr.aria-label]="'Đưa xuống: ' + row.title"><app-icon name="chevron-down" size="xs" /></button>
+                  <button type="button" (click)="openEdit(row)" [disabled]="busy()" class="mcc-btn mcc-btn-secondary" [attr.aria-label]="'Sửa ' + row.title"><app-icon name="pencil" size="xs" /></button>
+                }
+                @if (canDelete()) {
+                  <button type="button" (click)="remove(row)" [disabled]="busy() || countOf(row.key) !== 0" class="mcc-btn mcc-btn-secondary !text-red-600 dark:!text-red-400"
+                    [attr.aria-label]="'Xoá ' + row.title" [title]="countOf(row.key) !== 0 ? 'Chỉ xoá được bộ trống' : 'Xoá'"><app-icon name="trash" size="xs" /></button>
+                }
+              </div>
+            </div>
+
+            @if (openKey() === row.key) {
+              <div class="border-t border-brand-navy/10 dark:border-white/10 p-4 space-y-4">
+                @if (examsLoading()) {
+                  <p class="text-sm text-zinc-500 dark:text-zinc-400">Đang tải đề…</p>
+                }
+                @for (g of examGroups(); track g.level) {
+                  <section class="space-y-1">
+                    <h2 class="text-xs font-bold text-brand-navy/70 dark:text-white/70">Cấp {{ g.level }}</h2>
+                    <ol class="divide-y divide-brand-navy/5 dark:divide-white/5">
+                      @for (e of g.items; track e.id; let ei = $index; let efirst = $first; let elast = $last) {
+                        <li class="flex items-center gap-2 py-2">
+                          <span class="w-6 shrink-0 text-xs text-zinc-500 dark:text-zinc-400">{{ ei + 1 }}</span>
+                          <span class="flex-1 min-w-0 text-sm text-brand-navy dark:text-white break-words">{{ e.title }}</span>
+                          @if (canUpdate()) {
+                            <button type="button" (click)="moveExam(g.items, ei, -1)" [disabled]="efirst || busy()" class="mcc-btn mcc-btn-secondary" [attr.aria-label]="'Đưa lên: ' + e.title"><app-icon name="chevron-up" size="xs" /></button>
+                            <button type="button" (click)="moveExam(g.items, ei, 1)" [disabled]="elast || busy()" class="mcc-btn mcc-btn-secondary" [attr.aria-label]="'Đưa xuống: ' + e.title"><app-icon name="chevron-down" size="xs" /></button>
+                          }
+                        </li>
+                      }
+                    </ol>
+                  </section>
+                }
+              </div>
+            }
+          </li>
+        } @empty {
+          <li class="text-sm text-zinc-500 dark:text-zinc-400">Chưa có bộ nào.</li>
+        }
+      </ul>
+    }
+  </div>
+</div>
+
+<dialog #formDialog class="mcc-dialog max-w-2xl" aria-labelledby="collection-form-title" (close)="form.set(null)">
+  @if (form(); as f) {
+    <form class="p-6 space-y-5" (ngSubmit)="submit()">
+      <h2 id="collection-form-title" class="text-lg font-black font-display">{{ creating() ? (kind() === 'vocab' ? 'Thêm bộ từ vựng' : 'Thêm bộ đề') : 'Sửa ' + f.title }}</h2>
+
+      <div class="grid sm:grid-cols-2 gap-4">
+        <label class="space-y-1.5 sm:col-span-2">
+          <span class="mcc-label">Tên bộ</span>
+          <input name="title" class="mcc-input" maxlength="80" [ngModel]="f.title" (ngModelChange)="patch({ title: $event })" />
+        </label>
+        <label class="space-y-1.5">
+          <span class="mcc-label">Tên ngắn</span>
+          <input name="short_label" class="mcc-input" maxlength="30" [ngModel]="f.short_label" (ngModelChange)="patch({ short_label: $event })" />
+        </label>
+        <label class="space-y-1.5">
+          <span class="mcc-label">Chuẩn HSK</span>
+          <select name="hsk_version" class="mcc-input" [disabled]="locked()" [ngModel]="f.hsk_version" (ngModelChange)="setVersion($event)">
+            <option value="2.0">HSK 2.0</option>
+            <option value="3.0">HSK 3.0</option>
+          </select>
+        </label>
+        <label class="space-y-1.5">
+          <span class="mcc-label">Nhãn</span>
+          <input name="badge" class="mcc-input" maxlength="30" [ngModel]="f.badge" (ngModelChange)="patch({ badge: $event })" />
+        </label>
+        <label class="space-y-1.5">
+          <span class="mcc-label">Màu nhãn</span>
+          <select name="color" class="mcc-input" [ngModel]="f.color" (ngModelChange)="patch({ color: $event })">
+            @for (c of colorOptions; track c[0]) {
+              <option [value]="c[0]">{{ c[1].label }}</option>
+            }
+          </select>
+        </label>
+        <label class="space-y-1.5 sm:col-span-2">
+          <span class="mcc-label">Mô tả ngắn</span>
+          <input name="subtitle" class="mcc-input" maxlength="200" [ngModel]="f.subtitle" (ngModelChange)="patch({ subtitle: $event })" />
+        </label>
+
+        @if (kind() === 'vocab') {
+          <label class="space-y-1.5 sm:col-span-2">
+            <span class="mcc-label">Mô tả ở trang Flashcard</span>
+            <textarea name="description" rows="3" class="mcc-input" maxlength="500" [ngModel]="f.description" (ngModelChange)="patch({ description: $event })"></textarea>
+          </label>
+          <label class="space-y-1.5">
+            <span class="mcc-label">Dòng nổi bật</span>
+            <input name="highlight" class="mcc-input" maxlength="60" [ngModel]="f.highlight" (ngModelChange)="patch({ highlight: $event })" />
+          </label>
+          <label class="space-y-1.5">
+            <span class="mcc-label">Chữ trước số cấp</span>
+            <input name="level_prefix" class="mcc-input" maxlength="20" [ngModel]="f.level_prefix" (ngModelChange)="patch({ level_prefix: $event })" />
+          </label>
+          <label class="space-y-1.5">
+            <span class="mcc-label">Chia từ trong mỗi cấp</span>
+            <select name="grouping" class="mcc-input" [disabled]="locked()" [ngModel]="f.grouping ?? ''" (ngModelChange)="patch({ grouping: $event || null })">
+              <option value="">Không chia</option>
+              <option value="lesson">Theo bài học</option>
+              <option value="topic">Theo chủ đề</option>
+            </select>
+          </label>
+        }
+      </div>
+
+      <fieldset class="space-y-2">
+        <legend class="mcc-label">Cấp</legend>
+        <div class="flex flex-wrap gap-2">
+          @for (l of levelOptions(); track l) {
+            <button type="button" (click)="toggleLevel(l)" class="mcc-btn" [attr.aria-pressed]="f.levels.includes(l)" [attr.aria-label]="'Cấp ' + l"
+              [class.mcc-btn-primary]="f.levels.includes(l)" [class.mcc-btn-secondary]="!f.levels.includes(l)">{{ l }}</button>
+          }
+        </div>
+      </fieldset>
+
+      <div class="space-y-2 text-sm">
+        @if (kind() === 'vocab') {
+          @if (canMerge()) {
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" name="merge_advanced" class="accent-brand-pink" [ngModel]="f.merge_advanced" (ngModelChange)="patch({ merge_advanced: $event })" />
+              <span>Gộp cấp 7, 8, 9 thành 7-9</span>
+            </label>
+          }
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" name="cumulative" class="accent-brand-pink" [ngModel]="f.cumulative" (ngModelChange)="patch({ cumulative: $event })" />
+            <span>Cấp sau gồm cả từ của cấp trước</span>
+          </label>
+        }
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" name="is_visible" class="accent-brand-pink" [ngModel]="f.is_visible" (ngModelChange)="patch({ is_visible: $event })" />
+          <span>Hiện ở trang học viên</span>
+        </label>
+      </div>
+
+      @if (formError(); as err) {
+        <p class="text-sm font-semibold text-red-600 dark:text-red-400" role="alert">{{ err }}</p>
+      }
+
+      <div class="flex justify-end gap-2">
+        <button type="button" (click)="closeForm()" class="mcc-btn mcc-btn-secondary">Huỷ</button>
+        <button type="submit" [disabled]="busy()" class="mcc-btn mcc-btn-primary">{{ busy() ? 'Đang lưu…' : 'Lưu' }}</button>
+      </div>
+    </form>
+  }
+</dialog>

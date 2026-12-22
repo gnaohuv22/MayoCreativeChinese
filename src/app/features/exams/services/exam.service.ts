@@ -20,7 +20,7 @@ import { compressAudio } from '../utils/audio-compress.util';
 import { RequestCache } from '../../../services/request-cache';
 import type { ContentVisibility } from '../../../components/shared/visibility/content-visibility';
 
-const EXAM_COLUMNS = 'id, title, hsk_level, hsk_version, duration_mins, total_score, passing_score, description, visibility, created_at, updated_at';
+const EXAM_COLUMNS = 'id, title, hsk_level, hsk_version, collection, duration_mins, total_score, passing_score, description, visibility, created_at, updated_at';
 const SECTION_COLUMNS = 'id, exam_id, section_type, title, sort_order, max_score, instructions, audio_url';
 const PART_COLUMNS = 'id, section_id, title, question_type, instructions, sort_order, example_text, stimulus_text, stimulus_image_url, stimulus_audio_url, option_labels';
 /** Cột học viên (anon) được đọc — đáp án lấy riêng qua get_exam_answers (migration 011) */
@@ -52,13 +52,15 @@ export class ExamService {
       .from('exams')
       .select(`${EXAM_COLUMNS}, sections:exam_sections(section_type, sort_order, parts:exam_parts(questions:exam_questions(id)))`)
       .order('hsk_level', { ascending: true })
+      // Đề cùng cấp chưa sắp thứ tự đều là 0 → mới nhất trước
+      .order('sort_order', { ascending: true })
       .order('created_at', { ascending: false });
 
     if (filter?.hsk_level && filter.hsk_level !== 'all') {
       query = query.eq('hsk_level', filter.hsk_level);
     }
-    if (filter?.hsk_version && filter.hsk_version !== 'all') {
-      query = query.eq('hsk_version', filter.hsk_version);
+    if (filter?.collection && filter.collection !== 'all') {
+      query = query.eq('collection', filter.collection);
     }
     if (filter?.learner) {
       query = query.in('visibility', ['staff', 'students', 'paid', 'members', 'public']);
@@ -285,13 +287,13 @@ export class ExamService {
     return this.saveFullExam(copy);
   }
 
-  /** Đếm số đề đã có theo cấp & phiên bản (để gợi ý số thứ tự đề tiếp theo) */
-  async countExams(level: number, version: HskVersion): Promise<number> {
+  /** Đếm số đề đã có theo cấp & bộ đề (để gợi ý số thứ tự đề tiếp theo) */
+  async countExams(level: number, collection: string): Promise<number> {
     const { count, error } = await this.supabase
       .from('exams')
       .select('id', { count: 'exact', head: true })
       .eq('hsk_level', level)
-      .eq('hsk_version', version);
+      .eq('collection', collection);
     return error ? 0 : count ?? 0;
   }
 

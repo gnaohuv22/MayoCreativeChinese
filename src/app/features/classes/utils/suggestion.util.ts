@@ -1,4 +1,4 @@
-import { ADVANCED_LEVELS, ADVANCED_LEVEL_PARAM, VOCAB_COLLECTIONS } from '../../flashcards/models/vocab-card.model';
+import { ADVANCED_LEVELS, ADVANCED_LEVEL_PARAM, vocabCollection } from '../../flashcards/models/vocab-card.model';
 import type { ClassSuggestion } from '../models/class.model';
 
 /** levels [7, 8, 9] → "7-9" (cấp gộp), [3] → "3" — khớp tham số route flashcard */
@@ -11,6 +11,6 @@ export function vocabSuggestionParam(s: Pick<ClassSuggestion, 'levels'>): string
 /** "HSK 2.0 · HSK 3" */
 export function vocabSuggestionLabel(s: Pick<ClassSuggestion, 'collection' | 'levels'>): string {
   if (!s.collection) return '';
-  const config = VOCAB_COLLECTIONS[s.collection];
+  const config = vocabCollection(s.collection);
   return `${config.shortLabel} · ${config.levelPrefix} ${vocabSuggestionParam(s)}`;
 }

@@ -244,17 +244,18 @@ export class ClassService {
     return (data ?? []) as unknown as ClassSuggestion[];
   }
 
-  /** Đề gợi ý được cho lớp: mọi đề trừ bản nháp */
+  /** Đề gợi ý được cho lớp: mọi đề trừ bản nháp và đề thuộc bộ đang ẩn */
   async suggestableExams(): Promise<SuggestedExamInfo[]> {
     const { data, error } = await this.supabase
       .from('exams')
-      .select('id, title, hsk_level, hsk_version, visibility')
+      .select('id, title, hsk_level, hsk_version, visibility, exam_collections!inner(is_visible)')
       .neq('visibility', 'private')
+      .eq('exam_collections.is_visible', true)
       .order('hsk_version')
       .order('hsk_level')
       .order('title');
     if (error) console.error('Exams query failed:', error);
-    return (data ?? []) as SuggestedExamInfo[];
+    return (data ?? []) as unknown as SuggestedExamInfo[];
   }
 
   async suggestExam(classId: string, examId: string, note = ''): Promise<{ error?: string }> {

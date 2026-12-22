@@ -8,8 +8,8 @@ import { AppIconComponent } from '../../../../components/shared/icon/app-icon';
 import { SpeakButtonComponent } from '../../components/speak-button/speak-button';
 import { VocabExamplesComponent } from '../../components/vocab-examples/vocab-examples';
 import { VocabService } from '../../services/vocab.service';
-import { VOCAB_COLLECTIONS } from '../../models/vocab-card.model';
-import type { VocabCard, VocabCollection, VocabGroupInfo, VocabScope } from '../../models/vocab-card.model';
+import { vocabCollection } from '../../models/vocab-card.model';
+import type { VocabCard, VocabGroupInfo, VocabScope } from '../../models/vocab-card.model';
 import { NO_TOPIC_PARAM, scopeLevelLabel, scopeRoutes } from '../../utils/vocab-scope.util';
 
 @Component({
@@ -28,7 +28,7 @@ export class VocabListComponent implements OnInit {
   scope = signal<VocabScope>({ collection: 'hsk2', levelParam: '1' });
   groups = signal<VocabGroupInfo[]>([]);
 
-  config = computed(() => VOCAB_COLLECTIONS[this.scope().collection]);
+  config = computed(() => vocabCollection(this.scope().collection));
   levelLabel = computed(() => scopeLevelLabel(this.scope()));
   routes = computed(() => scopeRoutes(this.scope()));
   /** Giá trị ô chọn bài / chủ đề ('all' = cả cấp) */
@@ -67,8 +67,8 @@ export class VocabListComponent implements OnInit {
 
   ngOnInit() {
     combineLatest([this.route.paramMap, this.route.queryParamMap]).subscribe(([params, query]) => {
-      const collection = (this.route.snapshot.data['collection'] as VocabCollection) || 'hsk2';
-      const levelParam = params.get('level') || VOCAB_COLLECTIONS[collection].levelParams[0];
+      const collection = params.get('collection') ?? '';
+      const levelParam = params.get('level') || vocabCollection(collection).levelParams[0];
       const levelChanged = levelParam !== this.scope().levelParam || collection !== this.scope().collection;
 
       const lesson = query.get('lesson');

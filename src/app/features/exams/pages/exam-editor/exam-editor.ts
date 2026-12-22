@@ -15,6 +15,7 @@ import { QUESTION_TYPE_LABELS, hasPartStimulus, partOptionLabels, renumberQuesti
 import { QuestionEditorComponent } from '../../components/question-editor/question-editor';
 import { AudioUploaderComponent } from '../../components/audio-uploader/audio-uploader';
 import { ImageUploaderComponent } from '../../components/image-uploader/image-uploader';
+import { CollectionService } from '../../../collections/services/collection.service';
 import { AppIconComponent } from '../../../../components/shared/icon/app-icon';
 import { VisibilityPickerComponent } from '../../../../components/shared/visibility/visibility-picker';
 
@@ -36,6 +37,7 @@ import { VisibilityPickerComponent } from '../../../../components/shared/visibil
 })
 export class ExamEditorComponent implements OnInit {
   private readonly examService = inject(ExamService);
+  private readonly collectionService = inject(CollectionService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -62,6 +64,7 @@ export class ExamEditorComponent implements OnInit {
     title: '',
     hsk_level: 3,
     hsk_version: '2.0',
+    collection: 'hsk2',
     duration_mins: 90,
     total_score: 300,
     passing_score: 180,
@@ -70,7 +73,26 @@ export class ExamEditorComponent implements OnInit {
     sections: []
   };
 
+  protected readonly collections = this.collectionService.examCollections;
+
+  /** Cấp chọn được: các cấp của bộ đề, kèm cấp hiện tại nếu bộ không còn cấp đó */
+  levelOptions(): number[] {
+    const levels = this.collections().find(c => c.key === this.exam.collection)?.levels ?? [];
+    const current = Number(this.exam.hsk_level);
+    return levels.includes(current) ? levels : [...levels, current].sort((a, b) => a - b);
+  }
+
+  /** Phiên bản chuẩn (quyết định cách chấm) luôn theo bộ đề */
+  setCollection(key: string) {
+    const collection = this.collections().find(c => c.key === key);
+    if (!collection) return;
+    this.exam.collection = key;
+    this.exam.hsk_version = collection.hsk_version;
+    if (!collection.levels.includes(Number(this.exam.hsk_level))) this.exam.hsk_level = collection.levels[0];
+  }
+
   async ngOnInit() {
+    const loaded = this.collectionService.loadExams();
     const examId = this.route.snapshot.paramMap.get('id');
     if (examId) {
       this.isEditMode.set(true);
@@ -83,6 +105,10 @@ export class ExamEditorComponent implements OnInit {
       }
     } else {
       this.initDefaultStructure();
+      await loaded;
+      const collections = this.collections();
+      if (!collections.some(c => c.key === this.exam.collection) && collections[0]) this.setCollection(collections[0].key);
+      this.cdr.markForCheck();
     }
   }
 
@@ -257,11 +283,11 @@ export class ExamEditorComponent implements OnInit {
       confirmed: this.savedGradingSignature === this.gradingSignature() };
   }
 
-  /** Đặt tên đề theo quy ước "HSK 3 - ĐỀ THI THỬ 01" (số thứ tự = số đề cùng cấp hiện có + 1) */
+  /** Đặt tên đề theo quy ước "HSK 3 - ĐỀ THI THỬ 01" (số thứ tự = số đề cùng cấp trong bộ hiện có + 1) */
   async applySuggestedTitle() {
     const level = Number(this.exam.hsk_level);
     const version = this.exam.hsk_version;
-    const existing = await this.examService.countExams(level, version);
+    const existing = await this.examService.countExams(level, this.exam.collection ?? '');
     // Khi sửa đề đã có, bản thân đề này đã nằm trong số đếm
     const index = this.isEditMode() ? Math.max(1, existing) : existing + 1;
     this.exam.title = suggestExamTitle(level, version, index);

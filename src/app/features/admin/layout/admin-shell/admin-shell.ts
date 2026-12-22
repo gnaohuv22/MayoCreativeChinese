@@ -32,6 +32,7 @@ export class AdminShellComponent {
     { label: 'Tổng quan', hint: 'Lớp học, bài thi, Mayo+', route: '/admin/dashboard', icon: 'home' },
     { label: 'Đề thi HSK', hint: 'Soạn, xuất bản, nhân bản đề', route: '/admin/exams', icon: 'academic', content: true },
     { label: 'Từ vựng', hint: 'Thêm, nhập Excel, chỉnh sửa', route: '/admin/vocab', icon: 'book-open', content: true },
+    { label: 'Bộ sưu tập', hint: 'Bộ từ vựng, bộ đề, thứ tự', route: '/admin/collections', icon: 'document-duplicate', content: true },
   ];
 
   private readonly siteItem: AdminNavItem = { label: 'Trang chủ', hint: 'Giáo viên, khóa học, ảnh', route: '/admin/site', icon: 'sparkles', permission: 'site.manage' };

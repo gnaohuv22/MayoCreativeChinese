@@ -32,6 +32,7 @@ const ACTIONS: Record<string, { label: string; tone: Tone }> = {
 const ENTITIES: Record<string, { label: string; icon: IconName }> = {
   exam: { label: 'Đề thi', icon: 'academic' },
   vocab: { label: 'Từ vựng', icon: 'book-open' },
+  collection: { label: 'Bộ sưu tập', icon: 'document-duplicate' },
   staff: { label: 'Nhân sự', icon: 'users' },
   role: { label: 'Vai trò', icon: 'cog' },
   class: { label: 'Lớp học', icon: 'calendar' },
@@ -44,7 +45,7 @@ const FIELD_LABELS: Record<string, string> = {
   title: 'tên đề', description: 'mô tả', is_published: 'trạng thái xuất bản', visibility: 'trạng thái hiển thị', hsk_level: 'cấp HSK', hsk_version: 'phiên bản',
   duration_mins: 'thời gian', total_score: 'điểm tối đa', passing_score: 'điểm đạt',
   hanzi: 'Hán tự', pinyin: 'pinyin', meaning: 'nghĩa', example: 'ví dụ', example_pinyin: 'pinyin ví dụ',
-  example_meaning: 'nghĩa ví dụ', lesson_number: 'bài', lesson_title: 'tên bài', topic: 'chủ đề', collection: 'bộ từ vựng',
+  example_meaning: 'nghĩa ví dụ', lesson_number: 'bài', lesson_title: 'tên bài', topic: 'chủ đề', collection: 'bộ sưu tập', sort_order: 'thứ tự',
 };
 
 const TONE_CLASSES: Record<Tone, string> = {
