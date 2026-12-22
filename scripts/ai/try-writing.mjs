@@ -72,7 +72,7 @@ const SAMPLES = [
     answer: '坚持锻炼不仅能增强体质，还能缓解工作带来的压力。我从去年开始每天跑步，刚开始觉得很辛苦，几乎想放弃，后来却逐渐养成了习惯。现在我的精力比以前充足，睡眠质量也明显改善了。可见，只要合理安排时间，运动就会给生活带来积极的变化。' },
   { id: 'hsk4-picture-short', note: 'HSK 4 tranh, câu 4 chữ, thiếu dấu câu (bài của Mai)', level: 4, question: diary, min: 4, max: 4, answer: '她写日记' },
   { id: 'hsk4-picture-rich', note: 'HSK 4 tranh, câu đầy đủ có chi tiết', level: 4, question: diary, min: 9, max: 10,
-    answer: '她一边喝咖啡，一边想今天的日记应该写什么。' },
+    answer: '她拿着铅笔，一边笑一边想今天的日记应该写什么。' },
   { id: 'hsk4-picture-fragment', note: 'HSK 4 tranh, chỉ có 1–2 thành phần (bài của Mai)', level: 4, question: taste, min: 4, max: 4, answer: '我尝尝' },
   { id: 'hsk4-picture-gender', note: 'HSK 4 tranh bé gái, viết 小男孩 (bài của Mai)', level: 4, question: lively, min: 6, max: 6, answer: '小男孩很活泼。' },
   { id: 'hsk4-picture-basic', note: 'HSK 4 tranh, 6 chữ đúng', level: 4, question: lively, min: 7, max: 7, answer: '小女孩很活泼。' },
