@@ -100,7 +100,7 @@ export class AdminLoginComponent {
     if (res.error) {
       this.error.set(
         res.error === 'Invalid login credentials' ? 'Tài khoản hoặc mật khẩu không đúng.'
-        : res.error === LOGIN_RATE_LIMITED ? 'Nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.'
+        : res.error === LOGIN_RATE_LIMITED ? 'Nhập sai quá nhiều lần. Vui lòng thử lại sau tối đa 1 giờ, hoặc đăng nhập bằng email.'
         : res.error,
       );
       return;
